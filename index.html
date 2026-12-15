@@ -202,7 +202,7 @@ function openRec(r){
   <h2>Site photos</h2>
   <div class="row"><label class="btn file">Take photo<input type="file" accept="image/*" capture="environment" id="cam"></label><label class="btn ghost file">Choose from gallery<input type="file" accept="image/*" multiple id="gal"></label></div>
   <div class="photos" id="photos"></div>
-  <p class="note">Each photo gets the date, time, site name and GPS position printed along its bottom edge.</p>
+  <p class="note">Each photo gets the date, time and site name printed along its bottom edge.</p>
   <h2>Consultant's comments</h2>
   <textarea id="f-findings" rows="6" placeholder="What you observed on site"></textarea>
   <label class="f">Action required / recommendations<textarea id="f-actions" rows="4" placeholder="Corrective actions, who does them, by when"></textarea></label>
@@ -315,7 +315,7 @@ async function stamp(file,max,qual){
     const fs=Math.max(14,Math.round(w*0.026));const bh=Math.round(fs*1.8);
     g.fillStyle='rgba(19,36,46,.78)';g.fillRect(0,h-bh,w,bh);g.fillStyle='#c4570f';g.fillRect(0,h-bh,Math.round(fs*.35),bh);
     g.fillStyle='#fff';g.font=`600 ${fs}px Overpass, system-ui, sans-serif`;g.textBaseline='middle';
-    let t=fmt(Date.now())+(cur.site?'  ·  '+cur.site:'')+(cur.gps?'  ·  '+cur.gps.lat.toFixed(5)+', '+cur.gps.lng.toFixed(5):'');while(g.measureText(t).width>w-fs*1.6&&t.length>10)t=t.slice(0,-2);
+    let t=fmt(Date.now())+(cur.site?'  ·  '+cur.site:'');while(g.measureText(t).width>w-fs*1.6&&t.length>10)t=t.slice(0,-2);
     g.fillText(t,Math.round(fs*.9),h-bh/2);
     return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('Could not process photo')),'image/jpeg',qual));
   }finally{URL.revokeObjectURL(u)}
@@ -413,7 +413,6 @@ function commentLines(r){
   const c=counts(r);
   if(c.tot){if(L.length)L.push('');L.push(`Checklist: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked (details in Annexure A).`)}
   const ph=r.photos.filter(p=>!p.busy).length;if(ph)L.push(`Site photographs: ${ph} (Annexure B).`);
-  if(r.gps)L.push(`GPS: ${r.gps.lat.toFixed(6)}, ${r.gps.lng.toFixed(6)}`);
   return L;
 }
 async function makePdf(r){
