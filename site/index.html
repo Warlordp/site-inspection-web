@@ -160,6 +160,16 @@ async function flush(){
   try{await saveDraft(r)}catch(e){saveSt('Draft not saved');toast('Could not save the draft on this device: '+emsg(e))}
   writing=false;if(again){again=false;flush()}
 }
+async function mailOffice(r,quiet){
+  if(!settings.company){if(!quiet)toast('Set the company email in Menu › Team access first.');return false}
+  try{
+    const blob=await makePdf(r);const path=`${r.id}/report-${Date.now()}-${fname(r)}`;
+    const up=await sb.storage.from('photos').upload(path,blob,{contentType:'application/pdf'});if(up.error)throw up.error;
+    const {data,error}=await sb.functions.invoke('send-report',{body:{id:r.id,path}});
+    if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+    toast('Report emailed to '+settings.company);return true;
+  }catch(e){toast('Saved, but the office email was not sent: '+emsg(e));return false}
+}
 function subBtn(){for(const b of [$('#submit'),$('#submit2')]){if(!b||!cur)continue;b.disabled=!(cur.draft||cur.dirty);b.textContent=cur.draft?'Submit inspection':(cur.dirty?'Save changes':'All changes saved')}}
 async function submit(){
   const r=cur;if(!r)return;
@@ -177,6 +187,7 @@ async function submit(){
     recs[r.id]=Object.assign(JSON.parse(JSON.stringify(r)),{_by:r._by||me.email,_byId:r._byId||me.id});
     if(cur===r)saveSt('Submitted');toast(wasDraft?'Inspection submitted':'Changes saved');
     if(wasDraft&&cur===r)openRec(r);
+    if(wasDraft)mailOffice(r,true);
   }catch(e){toast('Could not submit: '+emsg(e)+'. Check your internet connection and try again.')}
   if(cur===r)subBtn();
 }
@@ -266,7 +277,7 @@ function openRec(r){
   <div class="two"><label class="f">Site incharge<input id="f-inch" list="inch" autocomplete="off"></label><label class="f">Contractor<input id="f-contr" list="contr" autocomplete="off"></label></div>
   ${dlist('inch','incharge')}${dlist('contr','contractor')}
   <h2>Send report</h2>
-  ${r.draft?'<p class="note" style="margin-top:0">Submit the inspection first. The PDF report can be saved and sent once it is submitted.</p><div style="display:none">':'<div>'}
+  ${r.draft?'<p class="note" style="margin-top:0">Submit the inspection first. When you submit, the PDF report is emailed to the office automatically, and it can then be saved and sent from here.</p><div style="display:none">':'<div>'}
   <div class="share"><label class="f" style="margin-top:0">Email to (optional; leave blank to choose in your mail app)<input id="to" type="email" multiple list="mails" placeholder="name@example.com, another@example.com"></label>
   <datalist id="mails">${pref('mails').split('\n').filter(Boolean).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
   <p class="note" id="ccnote"></p>
@@ -275,6 +286,7 @@ function openRec(r){
   <div id="next" class="nextbox" style="display:none"><p id="nextp"></p>
   <div class="row"><button class="wa" id="sharenow" style="display:none">Share now</button><a class="btn wa" id="wa" target="_blank" rel="noopener">Open WhatsApp</a><a class="btn" id="gm" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="mt">Other mail app</a></div></div>
   <div class="row"><button class="ghost" id="copy">Copy message</button><button class="ghost" id="pdf">Download PDF</button></div>
+  <div class="row"><button class="ghost" id="office">Email PDF to office again</button></div>
   <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div></div>
   <div class="row" style="margin-top:28px"><button id="submit2"></button></div>
   ${r.draft?'<div class="row"><button class="danger" id="deldraft">Delete draft</button></div>':me.admin?'<div class="row"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:12px">Only an admin can delete submitted inspections.</p>'}`;
@@ -297,6 +309,7 @@ function openRec(r){
   for(const id of ['wa','gm','mt'])$('#'+id).addEventListener('click',rememberMail);
   $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#msg').value);toast('Report copied. Paste it into any app.')}catch(e){$('#msg').select();toast('Select all and copy the message above.')}};
   $('#pdf').onclick=()=>savePdf($('#pdf'));
+  $('#office').onclick=async()=>{if(cur.dirty)return toast('Tap Save changes first.');const b=$('#office');b.disabled=true;b.textContent='Sending…';await mailOffice(cur);b.disabled=false;b.textContent='Email PDF to office again'};
   $('#swa').onclick=()=>sendFlow('wa');$('#sem').onclick=()=>sendFlow('em');
   $('#sharenow').onclick=()=>doShare().then(()=>{$('#next').style.display='none'}).catch(e=>{if(e&&e.name!=='AbortError')toast('Could not share: '+emsg(e))});
   renderSecs();renderPhotos();fillMsg();
@@ -601,7 +614,7 @@ async function renderTeam(){
   <p class="note" style="margin-top:0">For people outside those domains, such as Gmail addresses. Admins can change these settings.</p>
   <div id="ppl"></div><div class="row"><input id="ne" type="email" placeholder="name@example.com" autocomplete="off"><button id="adde" style="flex:0 0 auto">Add person</button></div>
   <h2>Company email</h2>
-  <label class="f" style="margin-top:0">Copied on every report sent with the email links<input id="co" type="email" autocomplete="off" placeholder="reports@yourcompany.com"></label>`;
+  <label class="f" style="margin-top:0">Every submitted report is emailed here automatically (and copied on the email links)<input id="co" type="text" autocomplete="off" placeholder="reports@yourcompany.com"></label>`;
   $('#back').onclick=renderList;
   $('#co').value=settings.company||'';
   $('#co').onchange=async()=>{const v=$('#co').value.trim();const {error}=await sb.from('app_settings').upsert({key:'company_email',value:v});if(error)toast('Not saved: '+emsg(error));else{settings.company=v;toast('Company email saved')}};
