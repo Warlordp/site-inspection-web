@@ -632,7 +632,9 @@ async function enter(){
         $('#ca').onclick=async()=>{const {error}=await sb.rpc('claim_admin');if(error)toast(emsg(error));entering=false;enter()};$('#so').onclick=()=>sb.auth.signOut();return}
       $('#app').innerHTML=`<div class="auth"><h2>Waiting for access</h2><p>${esc(me.email)} isn't on your team's list yet. Ask your admin to add your email or your company domain, then tap Try again.</p><div class="row"><button id="ta">Try again</button><button class="ghost" id="so">Sign out</button></div></div>`;
       $('#ta').onclick=()=>{entering=false;enter()};$('#so').onclick=()=>sb.auth.signOut();return}
-    const {data:ad}=await sb.rpc('is_admin');me.admin=!!ad;
+    let {data:ad}=await sb.rpc('is_admin');
+    if(!ad){const {data:ex}=await sb.rpc('admin_exists');if(ex===false&&await ask('Nobody manages this app yet. Make '+me.email+' the admin?','Make me admin')){const {data:ok}=await sb.rpc('claim_admin');ad=!!ok;if(ok)toast('You are now the admin')}}
+    me.admin=!!ad;
     const st=await sb.from('app_settings').select('value').eq('key','company_email').maybeSingle();settings.company=(st.data&&st.data.value)||'';
     const {data,error}=await sb.from('inspections').select('id,data,created_by_email,created_by').order('created_at',{ascending:false});
     if(error)throw error;
