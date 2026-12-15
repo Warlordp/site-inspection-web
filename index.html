@@ -93,6 +93,7 @@ button:disabled{opacity:.55}
 <div id="modal"><div class="box"><p id="mq"></p><div class="row"><button class="ghost" id="mno">Cancel</button><button class="danger" id="myes">Delete</button></div></div></div>
 <script src="config.js"></script>
 <script src="supa.js"></script>
+<script src="logo.js"></script>
 <script src="jspdf.umd.min.js"></script>
 <script>
 {
@@ -175,33 +176,41 @@ function fillList(){
 }
 function newRec(){
   const now=Date.now();
-  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true};
+  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',drawing:'',rev:'',grade:'',receipt:String(Math.max(0,...Object.values(recs).map(x=>parseInt(x.receipt)||0))+1),status:'',consultant:'',incharge:'',contractor:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true};
   recs[r.id]=r;openRec(r);
 }
 
 /* ---------- edit view ---------- */
-const FIELDS=[['f-site','site'],['f-loc','loc'],['f-client','client'],['f-by','by'],['f-ref','ref'],['f-findings','findings'],['f-actions','actions']];
+const FIELDS=[['f-site','site'],['f-loc','loc'],['f-client','client'],['f-by','by'],['f-ref','ref'],['f-drawing','drawing'],['f-rev','rev'],['f-grade','grade'],['f-receipt','receipt'],['f-status','status'],['f-cons','consultant'],['f-inch','incharge'],['f-contr','contractor'],['f-findings','findings'],['f-actions','actions']];
 function openRec(r){
   cur=r;view='edit';saveSt(r.fresh?'':'Saved');
   const past=Object.values(recs).filter(x=>x!==r&&!x.fresh).sort((a,b)=>b.createdAt-a.createdAt);
   const dlist=(id,k)=>`<datalist id="${id}">${[...new Set(past.map(x=>(x[k]||'').trim()).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
   $('#app').innerHTML=`<div class="bar"><button class="link" id="back">‹ All inspections</button></div>
   <div class="stamp"><div><small>Date and time of inspection</small><b id="when"></b><small>Taken from this device when you started.</small></div></div>
-  <label class="f">Site / project name<input id="f-site" list="sites" autocomplete="off" placeholder="e.g. Sunrise Residency, Tower B"></label>
+  <label class="f">Project<input id="f-site" list="sites" autocomplete="off" placeholder="e.g. Sunrise Residency, Tower B"></label>
   ${dlist('sites','site')}${dlist('locs','loc')}${dlist('clients','client')}${dlist('bys','by')}
   <label class="f">Location / address<input id="f-loc" list="locs" autocomplete="off" placeholder="Area, city or plot number"></label>
   <div class="gps"><span id="gpst"></span><button class="ghost" id="gpsb">Get GPS location</button></div>
   <div class="two"><label class="f">Client<input id="f-client" list="clients" autocomplete="off"></label><label class="f">Inspected by<input id="f-by" list="bys" autocomplete="off"></label></div>
-  <label class="f">Element / level / grid<input id="f-ref" placeholder="e.g. 2nd floor slab, grid A–C / 1–4"></label>
+  <label class="f">Area of inspection<input id="f-ref" placeholder="e.g. 2nd floor slab, grid A–C / 1–4"></label>
+  <div class="two"><label class="f">Drawing No<input id="f-drawing" autocomplete="off"></label><label class="f">Revision<input id="f-rev" autocomplete="off"></label></div>
+  <div class="two"><label class="f">Concrete grade<input id="f-grade" list="grades" autocomplete="off" placeholder="e.g. M25"></label><label class="f">Receipt No<input id="f-receipt" inputmode="numeric" autocomplete="off"></label></div>
+  <datalist id="grades">${['M15','M20','M25','M30','M35','M40','M45','M50'].map(g=>`<option value="${g}">`).join('')}</datalist>
   <h2>Checklist</h2><div id="secs"></div>
   <button class="ghost" id="addsec" style="width:100%">+ Add another checklist</button>
   <h2>Site photos</h2>
   <div class="row"><label class="btn file">Take photo<input type="file" accept="image/*" capture="environment" id="cam"></label><label class="btn ghost file">Choose from gallery<input type="file" accept="image/*" multiple id="gal"></label></div>
   <div class="photos" id="photos"></div>
   <p class="note">Each photo gets the date, time, site name and GPS position printed along its bottom edge.</p>
-  <h2>Findings</h2>
+  <h2>Consultant's comments</h2>
   <textarea id="f-findings" rows="6" placeholder="What you observed on site"></textarea>
   <label class="f">Action required / recommendations<textarea id="f-actions" rows="4" placeholder="Corrective actions, who does them, by when"></textarea></label>
+  <label class="f">Result<select id="f-status">${STATUS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+  <h2>Sign-off</h2>
+  <label class="f">Consultant<input id="f-cons" autocomplete="off" placeholder="Defaults to Inspected by"></label>
+  <div class="two"><label class="f">Site incharge<input id="f-inch" list="inch" autocomplete="off"></label><label class="f">Contractor<input id="f-contr" list="contr" autocomplete="off"></label></div>
+  ${dlist('inch','incharge')}${dlist('contr','contractor')}
   <h2>Send report</h2>
   <div class="share"><label class="f" style="margin-top:0">Email to (optional; leave blank to choose in your mail app)<input id="to" type="email" multiple list="mails" placeholder="name@example.com, another@example.com"></label>
   <datalist id="mails">${pref('mails').split('\n').filter(Boolean).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
@@ -343,12 +352,15 @@ const mapUrl=g=>`https://maps.google.com/?q=${g.lat.toFixed(6)},${g.lng.toFixed(
 let msgDirty=false;
 function reportText(r){
   const L=[];const c=counts(r);
-  L.push('*SITE INSPECTION REPORT*');
-  L.push('Site: '+(r.site||'-'));
+  L.push('*STRUCTURAL INSPECTION REPORT*');
+  L.push('Project: '+(r.site||'-'));
   if(r.loc)L.push('Location: '+r.loc);
   if(r.gps)L.push('GPS: '+mapUrl(r.gps));
   if(r.client)L.push('Client: '+r.client);
-  if(r.ref)L.push('Element / level / grid: '+r.ref);
+  if(r.ref)L.push('Area of inspection: '+r.ref);
+  if(r.drawing||r.rev)L.push('Drawing No: '+(r.drawing||'-')+(r.rev?', Rev '+r.rev:''));
+  if(r.grade)L.push('Concrete grade: '+r.grade);
+  if(r.receipt)L.push('Receipt No: '+r.receipt);
   L.push('Date and time: '+fmt(r.createdAt));
   if(r.by)L.push('Inspected by: '+r.by);
   L.push('');L.push(`Summary: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked`);
@@ -360,6 +372,7 @@ function reportText(r){
   if(nok.length){L.push('');L.push('*Non-conformities*');L.push(...nok)}
   if(r.findings){L.push('');L.push('*Findings*');L.push(r.findings)}
   if(r.actions){L.push('');L.push('*Action required*');L.push(r.actions)}
+  if(r.status){L.push('');L.push('*Result: '+STATUSL[r.status]+'*')}
   if(r.photos.length){L.push('');L.push(`Photos: ${r.photos.length} taken on site${r.photos.some(p=>p.cap)?' ('+r.photos.map((p,i)=>`${i+1}. ${p.cap||'no caption'}`).join('; ')+')':''}. Photos are in the PDF report.`)}
   L.push('');L.push('Regards,');L.push(r.by||'');
   return L.join('\n').trim();
@@ -384,43 +397,101 @@ async function photoData(p){
   if(!p.path)throw new Error('missing photo');
   const {data,error}=await sb.storage.from('photos').download(p.path);if(error)throw error;return cache[p.id]=await toDataURL(data);
 }
+const STATUS=[['','Not decided'],['approved','Approved'],['noted','Approved as noted'],['notok','Not approved, rechecking necessary']];
+const STATUSL=Object.fromEntries(STATUS);
+const NOTES=['Checking and approval by the Consultant/Sub consultant/Client shall not relieve the contractor of his obligation to perform the work in accordance with Contract Documents, Requirement or Safety, and Local Authorities regulation.',
+ 'The Vendor/contractor is fully responsible for concrete mix, quality, Shuttering, Curing, Substandard Construction Material, Workmanship & Faulty Construction Procedure.',
+ 'Setting out to be Checked by design Architect, Services Requirements to be Cleared by MEP Engineer.',
+ 'Casting of Slab to be Done Only On Getting A Written Confirmation From Liasioning Architect/Relevant Authority.'];
+const dOnly=ms=>new Date(ms).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+function commentLines(r){
+  const L=[];
+  if(r.findings)L.push(...r.findings.split('\n'));
+  const nok=[];for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;for(const [k,n] of cat.i){const it=s.items[k]||{};if(it.s==='nok')nok.push(`- ${n}${it.n?': '+it.n:''}`)}}
+  if(nok.length){if(L.length)L.push('');L.push('Non-conformities:',...nok)}
+  if(r.actions){if(L.length)L.push('');L.push('Action required:',...r.actions.split('\n'))}
+  const c=counts(r);
+  if(c.tot){if(L.length)L.push('');L.push(`Checklist: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked (details in Annexure A).`)}
+  const ph=r.photos.filter(p=>!p.busy).length;if(ph)L.push(`Site photographs: ${ph} (Annexure B).`);
+  if(r.gps)L.push(`GPS: ${r.gps.lat.toFixed(6)}, ${r.gps.lng.toFixed(6)}`);
+  return L;
+}
 async function makePdf(r){
-  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});
-  const M=14,W=182,B=280;let y;
-  const need=h=>{if(y+h>B){d.addPage();y=18}};
-  const ink=()=>d.setTextColor(19,36,46);
-  d.setFillColor(19,36,46);d.rect(0,0,210,28,'F');d.setFillColor(196,87,15);d.rect(0,28,210,2.2,'F');
-  d.setTextColor(255,255,255);d.setFont('helvetica','bold');d.setFontSize(18);d.text('Site inspection report',M,14);
-  d.setFont('helvetica','normal');d.setFontSize(10.5);d.text(d.splitTextToSize((r.site||'Untitled site')+'  |  '+fmt(r.createdAt),W),M,22);
-  y=40;
-  const meta=[['Site / project',r.site],['Location',r.loc],['GPS',r.gps?`${r.gps.lat.toFixed(6)}, ${r.gps.lng.toFixed(6)} (±${Math.round(r.gps.acc)} m)`:''],['Client',r.client],['Element / level / grid',r.ref],['Date and time',fmt(r.createdAt)],['Inspected by',r.by]];
-  d.setFontSize(10);
-  for(const [k,v] of meta){if(!v)continue;const ls=d.splitTextToSize(String(v),W-48);need(ls.length*4.6+2);ink();d.setFont('helvetica','bold');d.text(k,M,y);d.setFont('helvetica','normal');d.text(ls,M+48,y);y+=ls.length*4.6+1.6}
-  const c=counts(r);y+=2;need(12);
-  const box=(x,lab,n,col)=>{d.setDrawColor(...col);d.setLineWidth(.5);d.roundedRect(x,y,42,12,2,2,'S');d.setTextColor(...col);d.setFont('helvetica','bold');d.setFontSize(13);d.text(String(n),x+4,y+8);d.setFontSize(9);d.setFont('helvetica','normal');d.text(lab,x+14,y+7.6)};
-  box(M,'OK',c.ok,[23,112,58]);box(M+46,'Not OK',c.nok,[184,35,27]);box(M+92,'N/A',c.na,[95,108,116]);box(M+138,'Not checked',c.tot-c.done,[95,108,116]);
-  y+=20;d.setLineWidth(.2);
-  const head=t=>{need(16);y+=2;ink();d.setFont('helvetica','bold');d.setFontSize(12.5);d.text(t,M,y);y+=2.2;d.setDrawColor(196,87,15);d.setLineWidth(.9);d.line(M,y,M+W,y);d.setLineWidth(.2);y+=5.5};
+  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'letter'});
+  const PW=215.9,M=12,W=PW-2*M,X2=M+W;
+  const K=()=>{d.setTextColor(0,0,0);d.setDrawColor(0,0,0)};
+  const T=(t,x,y,o)=>d.text(String(t),x,y,o);
+  const header=()=>{
+    K();d.setLineWidth(.35);d.rect(M,10,W,27);d.line(M+30,10,M+30,37);d.line(M+30,23.5,X2,23.5);
+    if(window.SI_LOGO){const h=22,w=h*(window.SI_LOGO_AR||1);d.addImage(window.SI_LOGO,'JPEG',M+15-w/2,12.5,w,h)}
+    d.setFont('helvetica','bold');d.setFontSize(15);T('STRUCTURAL INSPECTION REPORT',M+30+(W-30)/2,19.2,{align:'center'});
+    d.setFont('helvetica','normal');d.setFontSize(9);T('PROJECT:',M+33,31.5);d.setFont('helvetica','bold');d.setFontSize(10);
+    T(d.splitTextToSize(r.site||'',W-56)[0]||'',M+50,31.5);
+  };
+  // ---- page 1: the form
+  header();
+  d.setFont('helvetica','normal');d.setFontSize(8.5);T('(ALL INSPECTION REQUESTS TO BE MADE 24 HRS PRIOR TO INTENDED TIME OF INSPECTION)',PW/2,42.5,{align:'center'});
+  let y=46;const cw=56;
+  d.setLineWidth(.35);d.rect(M,y,W,27);d.line(M,y+18,X2,y+18);d.line(X2-cw,y,X2-cw,y+18);
+  d.setFont('helvetica','bold');d.setFontSize(8.5);T('AREA OF INSPECTION:',M+2,y+4.5);
+  d.setFont('helvetica','normal');d.setFontSize(9.5);
+  const area=[r.ref,r.loc].filter(Boolean).join(' | ');T(d.splitTextToSize(area,W-cw-6).slice(0,3),M+2,y+9.5);
+  d.setFontSize(8.5);T('FOR CONCRETE WORK',X2-cw+2,y+4.5);d.setFontSize(7.5);T('Concrete Grade:',X2-cw+2,y+10);
+  d.setFont('helvetica','bold');d.setFontSize(10);T(r.grade||'',X2-cw+2,y+15.5);
+  d.setFont('helvetica','normal');d.setFontSize(8.5);const ry=y+23.5;
+  const kv=(k,v,x)=>{d.setFont('helvetica','normal');T(k,x,ry);d.setFont('helvetica','bold');T(v||'',x+d.getTextWidth(k)+1.5,ry)};
+  kv('Date:',dOnly(r.createdAt),M+2);kv('Drawing No:',r.drawing,M+58);kv('Revision:',r.rev,M+116);
+  d.setFont('helvetica','normal');T('Receipt No:',X2-28,ry);d.setFont('helvetica','bold');d.setFontSize(11);T(String(r.receipt||''),X2-10,ry);
+  // comments box
+  y=76;const boxH=135;d.setLineWidth(.35);d.rect(M,y,W,boxH);
+  d.setFont('helvetica','normal');d.setFontSize(9);T("Consultant's Comments:",M+2,y+5);
+  const lineGap=6.4,first=y+11.5,last=y+boxH-13;const slots=Math.floor((last-first)/lineGap)+1;
+  d.setFontSize(9.5);
+  const wrapped=[];for(const ln of commentLines(r))wrapped.push(...(ln?d.splitTextToSize(ln,W-6):['']));
+  const fit=wrapped.length>slots?slots-1:slots;
+  d.setLineDashPattern([.4,.8],0);d.setLineWidth(.2);
+  for(let i=0;i<slots;i++){const ly=first+i*lineGap;d.line(M+2,ly+1.2,X2-2,ly+1.2)}
+  d.setLineDashPattern([],0);
+  wrapped.slice(0,fit).forEach((t,i)=>T(t,M+2.5,first+i*lineGap));
+  const over=wrapped.slice(fit);
+  if(over.length){d.setFont('helvetica','italic');T('(continued in Annexure)',M+2.5,first+fit*lineGap);d.setFont('helvetica','normal')}
+  const cy=y+boxH-5;d.setFontSize(7.5);
+  [['approved','APPROVED',M+6],['noted','APPROVED  AS  NOTED',M+62],['notok','NOT  APPROVED,  RECHECKING  NECESSARY',M+116]].forEach(([k,l,x])=>{
+    d.setLineWidth(.3);d.rect(x,cy-2.6,3.6,2.8);if(r.status===k){d.setLineWidth(.6);d.line(x+.6,cy-1.2,x+1.5,cy-.1);d.line(x+1.5,cy-.1,x+3.2,cy-2.4)}T(l,x+5.5,cy)});
+  // sign-off table
+  y=214;const rh=7.2;d.setLineWidth(.35);d.rect(M,y,W,rh*3);[1,2].forEach(i=>d.line(M,y+rh*i,X2,y+rh*i));d.line(X2-38,y,X2-38,y+rh*3);
+  [['CONSULTANT:',r.consultant||r.by,dOnly(r.createdAt)],['SITE  INCHARGE:',r.incharge,''],['CONTRACTOR:',r.contractor,'']].forEach(([k,v,dt],i)=>{
+    const yy=y+rh*i+4.8;d.setFont('helvetica','normal');d.setFontSize(7.5);T(k,M+2,yy);d.setFont('helvetica','bold');d.setFontSize(9);T(v||'',M+28,yy);
+    d.setFont('helvetica','normal');d.setFontSize(7.5);T('Date:',X2-36,yy);if(dt){d.setFont('helvetica','bold');d.setFontSize(8.5);T(dt,X2-27,yy)}});
+  // notes
+  y+=rh*3+1.5;d.setFont('helvetica','normal');d.setFontSize(6.6);let ny=y+3.4;const nl=[];
+  NOTES.forEach((n,i)=>{d.splitTextToSize(`${i+1}) ${n}`,W-4).forEach((t,j)=>nl.push(j?'    '+t:t))});
+  d.setLineWidth(.35);d.rect(M,y,W,nl.length*2.9+2.4);nl.forEach(t=>{T(t,M+1.5,ny);ny+=2.9});
+  // ---- annexure pages
+  const ann=()=>{d.addPage('letter');header();return 44};
+  let need;const head=(t)=>{need(14);d.setFont('helvetica','bold');d.setFontSize(11.5);K();T(t,M,y);y+=2;d.setLineWidth(.5);d.line(M,y,X2,y);y+=5.5};
+  need=h=>{if(y+h>266)y=ann()};
+  const hasCat=r.sections.some(s=>CAT[s.cat]);const ph=r.photos.filter(p=>!p.busy);
+  if(over.length||hasCat||ph.length)y=ann();
+  if(over.length){head("Consultant's comments (continued)");d.setFont('helvetica','normal');d.setFontSize(9.5);for(const t of over){need(5.5);T(t,M,y);y+=5.2}y+=3}
   const colr={ok:[23,112,58],nok:[184,35,27],na:[95,108,116],'':[150,158,163]};
-  for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;head(cat.n);
-    for(const [k,n] of cat.i){const it=s.items[k]||{};d.setFontSize(9.5);d.setFont('helvetica','normal');
-      const nl=d.splitTextToSize(n,98);const rl=it.n?d.splitTextToSize(it.n,W-128):[];const lines=Math.max(nl.length,rl.length);
-      need(lines*4.2+3);ink();d.text(nl,M,y);d.setFont('helvetica','bold');d.setTextColor(...colr[it.s||'']);d.text(STL[it.s||''],M+102,y);
-      d.setFont('helvetica','normal');d.setTextColor(70,80,88);if(rl.length)d.text(rl,M+128,y);
-      y+=lines*4.2;d.setDrawColor(222,226,228);d.line(M,y-1.8,M+W,y-1.8);y+=2.6}}
-  const para=(t,txt)=>{if(!txt)return;head(t);d.setFontSize(10);d.setFont('helvetica','normal');ink();for(const ln of d.splitTextToSize(txt,W)){need(5);d.text(ln,M,y);y+=4.8}y+=2};
-  para('Findings',r.findings);para('Action required / recommendations',r.actions);
-  const ph=r.photos.filter(p=>!p.busy);
-  if(ph.length){head('Site photographs');const cw=88,gap=6;
+  if(hasCat){head('Annexure A: Inspection checklist');
+    for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;need(12);d.setFont('helvetica','bold');d.setFontSize(10);K();T(cat.n,M,y);y+=5.5;
+      for(const [k,n] of cat.i){const it=s.items[k]||{};d.setFontSize(9);d.setFont('helvetica','normal');
+        const nl2=d.splitTextToSize(n,100);const rl=it.n?d.splitTextToSize(it.n,W-134):[];const lines=Math.max(nl2.length,rl.length);
+        need(lines*4+3);K();T(nl2,M+2,y);d.setFont('helvetica','bold');d.setTextColor(...colr[it.s||'']);T(STL[it.s||''],M+106,y);
+        d.setFont('helvetica','normal');d.setTextColor(60,60,60);if(rl.length)T(rl,M+132,y);
+        y+=lines*4;d.setDrawColor(210,210,210);d.setLineWidth(.2);d.line(M,y-1.6,X2,y-1.6);y+=2.4}
+      y+=2}}
+  if(ph.length){head('Annexure B: Site photographs');const cw2=(W-6)/2;
     for(let i=0;i<ph.length;i+=2){const row=[];
-      for(const p of ph.slice(i,i+2)){try{const du=await photoData(p);const im=await loadImg(du);let h=cw*im.naturalHeight/im.naturalWidth;if(h>110)h=110;const w=h*im.naturalWidth/im.naturalHeight;row.push({p,du,w,h,n:ph.indexOf(p)+1})}catch(e){row.push({p,err:1,w:cw,h:10,n:ph.indexOf(p)+1})}}
-      d.setFontSize(9);const capH=Math.max(...row.map(o=>d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw).length))*4;
-      const rh=Math.max(...row.map(o=>o.h))+capH+6;need(rh);
-      row.forEach((o,j)=>{const x=M+j*(cw+gap);if(o.err){d.setTextColor(150);d.text('(photo could not be loaded)',x,y+5)}else d.addImage(o.du,'JPEG',x,y,o.w,o.h);
-        ink();d.setFont('helvetica','normal');d.text(d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw),x,y+Math.max(...row.map(q=>q.h))+4.5)});
-      y+=rh}}
-  need(20);y+=8;ink();d.setFontSize(10);d.text('Inspected by: '+(r.by||'________________'),M,y);d.text('Signature: ________________',M+100,y);
-  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(8.5);d.setTextColor(120,128,134);d.text(`${r.site||'Site inspection'}  |  ${fmt(r.createdAt)}`,M,290);d.text(`Page ${i} of ${n}`,196,290,{align:'right'})}
+      for(const p of ph.slice(i,i+2)){try{const du=await photoData(p);const im=await loadImg(du);let h=cw2*im.naturalHeight/im.naturalWidth;if(h>100)h=100;row.push({p,du,w:h*im.naturalWidth/im.naturalHeight,h,n:ph.indexOf(p)+1})}catch(e){row.push({p,err:1,w:cw2,h:10,n:ph.indexOf(p)+1})}}
+      d.setFontSize(8.5);const capH=Math.max(...row.map(o=>d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw2).length))*3.8;
+      const mh=Math.max(...row.map(o=>o.h));need(mh+capH+6);
+      row.forEach((o,j)=>{const x=M+j*(cw2+6);if(o.err){d.setTextColor(150);T('(photo could not be loaded)',x,y+5)}else d.addImage(o.du,'JPEG',x,y,o.w,o.h);
+        K();d.setFont('helvetica','normal');T(d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw2),x,y+mh+4.2)});
+      y+=mh+capH+6}}
+  const n=d.getNumberOfPages();if(n>1)for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(7.5);d.setTextColor(110,110,110);T(`Receipt No ${r.receipt||''}  |  Page ${i} of ${n}`,PW-M,275,{align:'right'})}
   return d.output('blob');
 }
 function fname(r){const t=new Date(r.createdAt);const p=n=>String(n).padStart(2,'0');
