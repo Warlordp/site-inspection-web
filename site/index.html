@@ -222,7 +222,7 @@ function openRec(r){
   <div class="row"><button class="wa" id="sharenow" style="display:none">Share now</button><a class="btn wa" id="wa" target="_blank" rel="noopener">Open WhatsApp</a><a class="btn" id="gm" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="mt">Other mail app</a></div></div>
   <div class="row"><button class="ghost" id="copy">Copy message</button><button class="ghost" id="pdf">Download PDF</button></div>
   <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div>
-  ${(r.fresh||me.admin||!r._byId||r._byId===me.id)?'<div class="row" style="margin-top:28px"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:28px">Only the person who created this inspection, or an admin, can delete it.</p>'}`;
+  ${(r.fresh||me.admin)?'<div class="row" style="margin-top:28px"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:28px">Only an admin can delete inspections.</p>'}`;
   $('#when').textContent=fmt(r.createdAt);
   for(const [id,k] of FIELDS){const el=$('#'+id);el.value=r[k]||'';el.oninput=()=>{r[k]=el.value;if(k==='by')pref('by',el.value);touch();msgDirty||fillMsg()}}
   $('#f-site').addEventListener('change',()=>{const m=past.find(x=>(x.site||'').trim()===r.site.trim());if(!m)return;let f=0;
@@ -234,7 +234,7 @@ function openRec(r){
   $('#gal').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
   if($('#delrec'))$('#delrec').onclick=async()=>{if(!(await ask('Delete this inspection and its photos? This cannot be undone.')))return;
     clearTimeout(timer);const id=r.id;
-    try{if(!r.fresh)await remove(r);delete recs[id];renderList();toast('Inspection deleted')}catch(e){toast('Could not delete: '+emsg(e)+'. Only the person who created it, or an admin, can delete it.')}};
+    try{if(!r.fresh)await remove(r);delete recs[id];renderList();toast('Inspection deleted')}catch(e){toast('Could not delete: '+emsg(e)+'. Only an admin can delete inspections.')}};
   msgDirty=false;
   const msg=$('#msg');msg.oninput=()=>{msgDirty=true;links()};
   $('#to').oninput=links;

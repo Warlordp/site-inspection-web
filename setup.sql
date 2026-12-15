@@ -88,11 +88,11 @@ drop policy if exists "members read" on public.inspections;
 drop policy if exists "members add" on public.inspections;
 drop policy if exists "members edit" on public.inspections;
 drop policy if exists "owner or admin delete" on public.inspections;
+drop policy if exists "admin delete" on public.inspections;
 create policy "members read" on public.inspections for select to authenticated using (public.is_member());
 create policy "members add" on public.inspections for insert to authenticated with check (public.is_member());
 create policy "members edit" on public.inspections for update to authenticated using (public.is_member()) with check (public.is_member());
-create policy "owner or admin delete" on public.inspections for delete to authenticated
-  using (public.is_member() and (created_by = auth.uid() or public.is_admin()));
+create policy "admin delete" on public.inspections for delete to authenticated using (public.is_admin());
 
 -- Private bucket for site photos.
 insert into storage.buckets (id, name, public) values ('photos', 'photos', false)
@@ -101,12 +101,13 @@ insert into storage.buckets (id, name, public) values ('photos', 'photos', false
 drop policy if exists "members read photos" on storage.objects;
 drop policy if exists "members add photos" on storage.objects;
 drop policy if exists "members delete photos" on storage.objects;
+drop policy if exists "admins delete photos" on storage.objects;
 create policy "members read photos" on storage.objects for select to authenticated
   using (bucket_id = 'photos' and public.is_member());
 create policy "members add photos" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and public.is_member());
-create policy "members delete photos" on storage.objects for delete to authenticated
-  using (bucket_id = 'photos' and public.is_member());
+create policy "admins delete photos" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and public.is_admin());
 
 -- Live updates of the inspection list.
 do $$ begin
