@@ -58,6 +58,12 @@ end $$;
 
 revoke execute on function public.claim_admin() from anon;
 
+-- Newer Supabase projects don't expose new tables automatically, so grant access explicitly.
+-- Row-level security below still decides which rows each person can see.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.inspections, public.allowed_emails, public.allowed_domains, public.app_settings to authenticated;
+grant execute on function public.my_email(), public.is_member(), public.is_admin(), public.admin_exists(), public.claim_admin() to authenticated;
+
 alter table public.allowed_emails enable row level security;
 alter table public.allowed_domains enable row level security;
 alter table public.app_settings enable row level security;
