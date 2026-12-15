@@ -499,7 +499,7 @@ function authView(msg){
   <label class="f">Email<input id="ae" type="email" autocomplete="email" inputmode="email"></label>
   <label class="f">Password<input id="ap" type="password" autocomplete="current-password"></label>
   <div class="row"><button id="si">Sign in</button><button class="ghost" id="su">Create account</button></div>
-  <button class="link" id="fp">Forgot password?</button><p class="err" id="am"></p></div>`;
+  <div class="row" style="margin-top:4px"><button class="link" id="fp">Forgot password?</button><button class="link" id="rs">Resend confirmation email</button></div><p class="err" id="am"></p></div>`;
   if(msg)$('#am').textContent=msg;
   const ae=$('#ae');ae.value=pref('email');
   const busy=(on)=>{$('#si').disabled=$('#su').disabled=on};
@@ -508,6 +508,7 @@ function authView(msg){
   $('#su').onclick=async()=>{const p=$('#ap').value;if(p.length<8)return say('Choose a password of at least 8 characters.');busy(true);pref('email',ae.value.trim());
     const {data,error}=await sb.auth.signUp({email:ae.value.trim(),password:p,options:{emailRedirectTo:location.origin+location.pathname}});busy(false);
     if(error)say('Could not create account: '+error.message);else if(!data.session)say('Account created. Open the confirmation link we just emailed you, then come back and sign in.',true)};
+  $('#rs').onclick=async()=>{const e=ae.value.trim();if(!e)return say('Enter your email first.');const {error}=await sb.auth.resend({type:'signup',email:e,options:{emailRedirectTo:location.origin+location.pathname}});say(error?'Could not send: '+error.message:'Confirmation email sent again. Open the newest email and tap its link.',!error)};
   $('#fp').onclick=async()=>{const e=ae.value.trim();if(!e)return say('Enter your email first.');const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});say(error?'Could not send: '+error.message:'We emailed you a link to set a new password.',!error)};
 }
 function newPassView(){
@@ -550,7 +551,13 @@ async function menu(){
   $('#mcl').onclick=close;$('#mout').onclick=async()=>{close();if(sub){sb.removeChannel(sub);sub=null}await sb.auth.signOut()};
   if(me.admin)$('#mteam').onclick=()=>{close();renderTeam()};
 }
+function hashError(){
+  const h=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1));const d=h.get('error_description');
+  if(!d)return '';history.replaceState(null,'',location.pathname);
+  return /expired|invalid/i.test(d)?'That confirmation link has expired or was already used. Enter your email and tap Resend confirmation email, then open the newest email.':'Sign-in link problem: '+d;
+}
 async function start(){
+  const herr=hashError();
   if(!sb){$('#app').innerHTML='<p class="empty">This app is not connected to its database yet.</p>';return}
   sb.auth.onAuthStateChange((ev)=>{
     if(ev==='PASSWORD_RECOVERY'){recovery=true;newPassView()}
@@ -558,7 +565,8 @@ async function start(){
     else if(ev==='SIGNED_IN'&&!recovery&&(!me))setTimeout(enter,0);
   });
   const {data:{session}}=await sb.auth.getSession();
-  if(session&&!/type=recovery/.test(location.hash))enter();else if(!session)authView();
+  if(session&&!/type=recovery/.test(location.hash))enter();else if(!session)authView(herr);
+  if(session&&/type=signup/.test(location.hash))toast('Email confirmed. Welcome!');
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 start();
