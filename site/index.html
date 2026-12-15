@@ -167,6 +167,7 @@ async function mailOffice(r,quiet){
     const up=await sb.storage.from('photos').upload(path,blob,{contentType:'application/pdf'});if(up.error)throw up.error;
     const {data,error}=await sb.functions.invoke('send-report',{body:{id:r.id,path}});
     if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+    if(!data||data.ok!==true)throw new Error('the send-report function did not confirm sending. Check that its code in Supabase is the full send-report.ts file (got: '+String(JSON.stringify(data)).slice(0,80)+')');
     toast('Report emailed to '+settings.company);return true;
   }catch(e){toast('Saved, but the office email was not sent: '+emsg(e));return false}
 }
