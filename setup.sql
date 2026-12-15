@@ -63,6 +63,9 @@ revoke execute on function public.claim_admin() from anon;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.inspections, public.allowed_emails, public.allowed_domains, public.app_settings to authenticated;
 grant execute on function public.my_email(), public.is_member(), public.is_admin(), public.admin_exists(), public.claim_admin() to authenticated;
+-- The send-report email function reads these with the service role.
+grant usage on schema public to service_role;
+grant select on public.inspections, public.allowed_emails, public.allowed_domains, public.app_settings to service_role;
 
 alter table public.allowed_emails enable row level security;
 alter table public.allowed_domains enable row level security;
