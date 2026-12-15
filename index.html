@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Site inspection</title>
+<meta name="description" content="A phone-friendly form for structural engineers to record site inspections: checklists with OK / Not OK / N/A dropdowns for foundations, reinforcement, formwork, concreting, masonry, steel and existing-building surveys, plus site name, automatic date and time, photos and findings. Saved inspections are listed and can be exported as a PDF report, or sent as a preset report by email or WhatsApp. Similar to a site diary or quality-control checklist app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a2a2a;--card:#363636;--ink:#ffffff;--mute:#c2c2c2;--line:#4d4d4d;--hv:#c4570f;--dark:#1c1c1c;--ok:#6fdc95;--okbg:#1f3a28;--nok:#ff8a80;--nokbg:#4a2422;--na:#bdbdbd}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--dark);color:#fff;position:sticky;top:0;z-index:5}
+header{padding-top:env(safe-area-inset-top)}
+header .in{max-width:760px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header h1{font-size:20px;font-weight:800;margin:0;flex:1;line-height:1.1}
+header .st{font-size:13px;color:#d0d0d0}
+.haz{height:8px;background:repeating-linear-gradient(135deg,var(--hv) 0 14px,#1c1c1c 14px 28px)}
+main{max-width:760px;margin:auto;padding:16px 16px 120px}
+h2{font-size:21px;font-weight:800;margin:28px 0 10px;line-height:1.15}
+label.f{display:block;font-weight:600;font-size:14px;margin:12px 0 0;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px;margin-top:4px}
+textarea{resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--hv);outline-offset:1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+button,.btn{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:10px;min-height:46px;padding:10px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--hv);color:#fff;text-align:center}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.danger{background:transparent;color:var(--nok);border:1.5px solid currentColor}
+.link{background:none;color:inherit;padding:8px 4px;min-height:44px;font-weight:600}
+button:disabled{opacity:.55}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.row>*{flex:1 1 150px}
+.stamp{background:var(--dark);color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.stamp b{font-size:24px;font-weight:800;line-height:1.1;display:block}
+.stamp small{color:#c9d4da;font-size:13px}
+.sec{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.sec>select{font-weight:700;border-color:var(--hv)}
+.sum{font-size:13px;color:var(--mute);margin:8px 2px 4px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.sum .n{color:var(--nok);font-weight:700}
+.it{border-top:1px solid var(--line);padding:10px 2px;display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:4px 10px;align-items:center}
+.it .nm{font-size:15px;line-height:1.3}
+.it select{margin:0;min-height:44px;padding:8px}
+.it .rm{grid-column:1/-1;margin:2px 0 0;display:none}
+.it.nok .rm,.it.hasrm .rm{display:block}
+.it.ok select{background:var(--okbg);color:var(--ok);border-color:var(--ok);font-weight:700}
+.it.nok select{background:var(--nokbg);color:var(--nok);border-color:var(--nok);font-weight:700}
+.it.na select{color:var(--na)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.ph{background:var(--card);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--line)}
+.ph .wait{aspect-ratio:4/3;display:grid;place-items:center;font-size:14px;color:var(--mute)}
+.ph input{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;font-size:15px}
+.ph button{min-height:40px;border-radius:0;font-size:14px;font-weight:600;background:transparent;color:var(--nok);border-top:1px solid var(--line)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-weight:400}
+.card b{font-size:17px;font-weight:800;display:block;line-height:1.25}
+.card .m{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.chip.n{background:var(--nokbg);color:var(--nok);border-color:transparent}
+.chip.o{background:var(--okbg);color:var(--ok);border-color:transparent}
+.hero{background:var(--dark);color:#fff;border-radius:16px;padding:22px 18px;margin-bottom:18px}
+.hero h2{margin:0 0 6px;font-size:30px;line-height:1.05}
+.hero p{margin:0 0 16px;color:#c9d4da}
+.hero button{width:100%;font-size:18px;min-height:54px}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.share{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.share textarea{font-size:14px;min-height:180px}
+.share .row a{flex:1 1 140px}
+.wa{background:#1f9d55;color:#fff}
+.gps{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px;color:var(--mute)}.gps span{flex:1 1 160px}.gps button{min-height:40px;padding:6px 12px;font-size:14px}
+.auth{max-width:420px;margin:24px auto}.err{color:var(--nok);font-size:15px;margin-top:10px}.ok{color:var(--ok)}
+.tm{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.tm span{flex:1}.tm button{min-height:40px;font-size:14px;padding:6px 12px}
+.by{font-size:13px;color:var(--mute)}
+.nextbox{margin-top:12px;border:2px solid var(--hv);border-radius:12px;padding:12px}
+.nextbox p{margin:0;font-size:15px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 16px;border-radius:12px;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 24px #0005;display:none;z-index:20}
+#modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+#modal .box{background:var(--card);color:var(--ink);border-radius:14px;padding:18px;max-width:420px;width:100%}
+#modal p{margin:0 0 14px;font-size:17px}
+</style></head><body>
+<header><div class="in"><h1>Site inspection</h1><span class="st" id="sst"></span><button class="link hb" id="menu" style="display:none;color:#fff">Menu</button></div><div class="haz"></div></header>
+<main id="app"><p class="empty">Loading…</p></main>
+<div id="toast" role="status"></div>
+<div id="modal"><div class="box"><p id="mq"></p><div class="row"><button class="ghost" id="mno">Cancel</button><button class="danger" id="myes">Delete</button></div></div></div>
+<script src="config.js"></script>
+<script src="supa.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<script>
+{
+const CATS=[
+ {k:'fnd',n:'Foundations and excavation',i:[['exc','Excavation depth and dimensions as per drawing'],['strata','Founding strata matches soil report / design assumption'],['dewat','Bottom cleaned and levelled, no water or loose soil'],['pcc','PCC bed: thickness, grade and level'],['ftg','Footing size, depth and reinforcement'],['pile','Pile details: diameter, cut-off level, reinforcement'],['plinth','Plinth beam reinforcement and levels'],['att','Anti-termite treatment'],['wp','Waterproofing / DPC'],['backfill','Backfill placed in layers and compacted']]},
+ {k:'rebar',n:'Reinforcement (before concreting)',i:[['dia','Bar diameter and number as per drawing'],['spc','Main bar spacing'],['stir','Stirrup / tie spacing and 135° hooks (IS 13920)'],['lap','Lap length, location and staggering'],['anch','Anchorage / development length at supports'],['cover','Cover blocks and clear cover'],['chair','Chairs and spacer bars'],['dims','Member dimensions (column, beam, slab)'],['cl','Centerlines and grid alignment'],['emb','Embedded items: sleeves, conduits, inserts'],['cond','Bars clean: no loose rust, oil or mud'],['bind','Bars tied firmly with binding wire']]},
+ {k:'form',n:'Formwork and shuttering',i:[['align','Alignment and plumb'],['lvl','Levels, soffit and camber'],['props','Props: spacing, bracing, firm base'],['joint','Joints tight, no slurry leakage'],['clean','Clean, release agent applied'],['open','Openings and cut-outs as per drawing'],['access','Safe access and working platform']]},
+ {k:'conc',n:'Concreting',i:[['grade','Concrete grade / mix design as specified'],['rmc','RMC challan: grade and batching time'],['slump','Slump test within limits'],['cube','Cube samples taken (sets and ID)'],['place','Placement: drop height, no segregation'],['vib','Compaction with needle vibrator'],['seq','Pour sequence and construction joints'],['finish','Surface finish and top levels'],['weather','Hot / cold weather or rain precautions']]},
+ {k:'cure',n:'After concreting and curing',i:[['curing','Curing method and duration'],['strip','Formwork removal timing (IS 456 cl. 11.3)'],['honey','Honeycombing'],['crack','Cracks (plastic / shrinkage)'],['surf','Cold joints and surface defects'],['dimacc','Dimensional accuracy and plumb'],['cuberes','Cube test results (7 / 28 day)']]},
+ {k:'mas',n:'Masonry',i:[['plumb','Wall alignment and plumb'],['bond','Bond pattern and joint thickness'],['mortar','Mortar mix as specified'],['units','Brick / block quality and soaking'],['lintel','Lintels: size, bearing, reinforcement'],['bands','Seismic bands: plinth, sill, lintel, roof (IS 4326)'],['ties','Wall ties / dowels to RCC frame'],['gap','Gap between wall top and beam packed'],['mcure','Curing of masonry']]},
+ {k:'steel',n:'Structural steel',i:[['sect','Member sizes and sections as per drawing'],['mtc','Mill test certificates for steel'],['weld','Welds: size, length, visual quality'],['bolt','Bolts: grade, number, tightening'],['base','Base plates and anchor bolts'],['grout','Grout under base plates'],['conn','Connections as per drawing'],['brace','Bracing installed'],['paint','Primer / painting, corrosion protection'],['erect','Erection alignment and plumb']]},
+ {k:'exist',n:'Existing building condition',i:[['cracks','Cracks: pattern, width, location'],['defl','Deflection / sagging of beams or slabs'],['settle','Settlement or tilt'],['corr','Reinforcement corrosion / exposed bars'],['spall','Spalling of concrete'],['damp','Dampness, seepage and leakage'],['alter','Unauthorised alterations or removed walls'],['load','Added loads: tanks, towers, extra floors'],['ej','Expansion joints'],['drain','Roof and site drainage']]},
+ {k:'doc',n:'Documents and site records',i:[['dwg','Latest approved drawings on site'],['reg','Site / inspection register updated'],['mtr','Material test reports (steel, cement, aggregate)'],['ncr','Previous observations closed'],['safety','Site safety: barricading, PPE, scaffolding']]}
+];
+const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const ST=[['','Not checked'],['ok','OK'],['nok','Not OK'],['na','N/A']];
+const STL=Object.fromEntries(ST);
+const LS='siteInspections.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmt=ms=>new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('si.'+k)||'';localStorage.setItem('si.'+k,v)}catch(e){return ''}};
+
+const CFG=window.SI_CONFIG||{};
+const sb=(CFG.url&&CFG.key&&window.createSupabase)?window.createSupabase(CFG.url,CFG.key):null;
+let settings={company:''},me=null,recs={},cur=null,view='list',q='';
+const urls={};
+const emsg=e=>(e&&(e.message||e.error_description||e.code))||'unknown error';
+const cache={};
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4000)}
+function ask(m,yes='Delete'){return new Promise(r=>{$('#mq').textContent=m;$('#myes').textContent=yes;const md=$('#modal');md.style.display='flex';const done=v=>{md.style.display='none';r(v)};$('#mno').onclick=()=>done(false);$('#myes').onclick=()=>done(true)})}
+
+/* ---------- storage ---------- */
+function clean(r){const c=JSON.parse(JSON.stringify(r));delete c.fresh;delete c._by;c.photos=c.photos.filter(p=>!p.busy);return c}
+async function put(r){
+  const {error}=await sb.from('inspections').upsert({id:r.id,data:clean(r),created_at:new Date(r.createdAt).toISOString(),updated_at:new Date().toISOString()});
+  if(error)throw error;
+}
+async function remove(r){
+  const {error}=await sb.from('inspections').delete().eq('id',r.id).select('id');
+  if(error)throw error;
+  const paths=r.photos.map(p=>p.path).filter(Boolean);if(paths.length)sb.storage.from('photos').remove(paths).catch(()=>{});
+}
+let writing=false,again=false,timer=null;
+function saveSt(t){$('#sst').textContent=t}
+function touch(){if(!cur)return;delete cur.fresh;cur.updatedAt=Date.now();saveSt('Saving…');clearTimeout(timer);timer=setTimeout(flush,700)}
+async function flush(){
+  clearTimeout(timer);if(!cur||cur.fresh)return;
+  if(writing){again=true;return}
+  writing=true;const r=cur;
+  try{await put(r);saveSt('Saved')}
+  catch(e){saveSt('Not saved');toast('Could not save: '+emsg(e)+'. Check your internet connection; it will retry when you edit again.')}
+  writing=false;if(again){again=false;flush()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+
+/* ---------- list view ---------- */
+function counts(r){let ok=0,nok=0,na=0,tot=0;for(const s of r.sections||[]){const c=CAT[s.cat];if(!c)continue;for(const [k] of c.i){tot++;const v=(s.items[k]||{}).s;if(v==='ok')ok++;else if(v==='nok')nok++;else if(v==='na')na++}}return {ok,nok,na,tot,done:ok+nok+na}}
+function renderList(){
+  view='list';cur=null;saveSt('');$('#app').onclick=null;
+  $('#app').innerHTML=`<div class="hero"><h2>Site visits</h2><p>Checklist, photos and findings, stamped with today's date and time.</p><button id="new">+ New inspection</button></div>
+  <input id="q" type="search" placeholder="Search site, location or findings" aria-label="Search">
+  <div id="list" style="margin-top:12px"></div>
+  <p class="note">Everyone on your team sees the same list. Changes appear for others within a few seconds. Signed in as ${esc(me.email)}.</p>`;
+  $('#new').onclick=newRec;
+  const qi=$('#q');qi.value=q;qi.oninput=()=>{q=qi.value;fillList()};
+  fillList();
+}
+function fillList(){
+  const el=$('#list');if(!el)return;
+  const t=q.trim().toLowerCase();
+  const rs=Object.values(recs).filter(r=>!r.fresh).filter(r=>!t||[r.site,r.loc,r.ref,r.findings,r.client].join(' ').toLowerCase().includes(t)).sort((a,b)=>b.createdAt-a.createdAt);
+  if(!rs.length){el.innerHTML=`<p class="empty">${t?'No inspections match that search.':'No inspections yet. Tap New inspection when you reach site.'}</p>`;return}
+  el.innerHTML=rs.map(r=>{const c=counts(r);const cats=(r.sections||[]).map(s=>CAT[s.cat]?.n).filter(Boolean).join(', ');
+    return `<button class="card" data-id="${esc(r.id)}"><b>${esc(r.site||'Untitled site')}</b><span class="m">${esc(fmt(r.createdAt))}${r.ref?' · '+esc(r.ref):''}</span>${r.by||r._by?`<div class="by">By ${esc(r.by||r._by)}</div>`:''}${cats?`<div class="m">${esc(cats)}</div>`:''}
+    <div class="chips">${c.nok?`<span class="chip n">${c.nok} Not OK</span>`:''}${c.ok?`<span class="chip o">${c.ok} OK</span>`:''}<span class="chip">${c.done}/${c.tot} checked</span>${(r.photos||[]).length?`<span class="chip">${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div></button>`}).join('');
+  el.onclick=e=>{const b=e.target.closest('.card');if(b&&recs[b.dataset.id])openRec(recs[b.dataset.id])};
+}
+function newRec(){
+  const now=Date.now();
+  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true};
+  recs[r.id]=r;openRec(r);
+}
+
+/* ---------- edit view ---------- */
+const FIELDS=[['f-site','site'],['f-loc','loc'],['f-client','client'],['f-by','by'],['f-ref','ref'],['f-findings','findings'],['f-actions','actions']];
+function openRec(r){
+  cur=r;view='edit';saveSt(r.fresh?'':'Saved');
+  const past=Object.values(recs).filter(x=>x!==r&&!x.fresh).sort((a,b)=>b.createdAt-a.createdAt);
+  const dlist=(id,k)=>`<datalist id="${id}">${[...new Set(past.map(x=>(x[k]||'').trim()).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+  $('#app').innerHTML=`<div class="bar"><button class="link" id="back">‹ All inspections</button></div>
+  <div class="stamp"><div><small>Date and time of inspection</small><b id="when"></b><small>Taken from this device when you started.</small></div></div>
+  <label class="f">Site / project name<input id="f-site" list="sites" autocomplete="off" placeholder="e.g. Sunrise Residency, Tower B"></label>
+  ${dlist('sites','site')}${dlist('locs','loc')}${dlist('clients','client')}${dlist('bys','by')}
+  <label class="f">Location / address<input id="f-loc" list="locs" autocomplete="off" placeholder="Area, city or plot number"></label>
+  <div class="gps"><span id="gpst"></span><button class="ghost" id="gpsb">Get GPS location</button></div>
+  <div class="two"><label class="f">Client<input id="f-client" list="clients" autocomplete="off"></label><label class="f">Inspected by<input id="f-by" list="bys" autocomplete="off"></label></div>
+  <label class="f">Element / level / grid<input id="f-ref" placeholder="e.g. 2nd floor slab, grid A–C / 1–4"></label>
+  <h2>Checklist</h2><div id="secs"></div>
+  <button class="ghost" id="addsec" style="width:100%">+ Add another checklist</button>
+  <h2>Site photos</h2>
+  <div class="row"><label class="btn file">Take photo<input type="file" accept="image/*" capture="environment" id="cam"></label><label class="btn ghost file">Choose from gallery<input type="file" accept="image/*" multiple id="gal"></label></div>
+  <div class="photos" id="photos"></div>
+  <p class="note">Each photo gets the date, time, site name and GPS position printed along its bottom edge.</p>
+  <h2>Findings</h2>
+  <textarea id="f-findings" rows="6" placeholder="What you observed on site"></textarea>
+  <label class="f">Action required / recommendations<textarea id="f-actions" rows="4" placeholder="Corrective actions, who does them, by when"></textarea></label>
+  <h2>Send report</h2>
+  <div class="share"><label class="f" style="margin-top:0">Email to (optional; leave blank to choose in your mail app)<input id="to" type="email" multiple list="mails" placeholder="name@example.com, another@example.com"></label>
+  <datalist id="mails">${pref('mails').split('\n').filter(Boolean).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
+  <p class="note" id="ccnote"></p>
+  <label class="f">Report message (you can edit it before sending)<textarea id="msg"></textarea></label>
+  <div class="row"><button class="wa" id="swa">Send on WhatsApp</button><button id="sem">Send by email</button></div>
+  <div id="next" class="nextbox" style="display:none"><p id="nextp"></p>
+  <div class="row"><button class="wa" id="sharenow" style="display:none">Share now</button><a class="btn wa" id="wa" target="_blank" rel="noopener">Open WhatsApp</a><a class="btn" id="gm" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="mt">Other mail app</a></div></div>
+  <div class="row"><button class="ghost" id="copy">Copy message</button><button class="ghost" id="pdf">Download PDF</button></div>
+  <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div>
+  <div class="row" style="margin-top:28px"><button class="danger" id="delrec">Delete this inspection</button></div>`;
+  $('#when').textContent=fmt(r.createdAt);
+  for(const [id,k] of FIELDS){const el=$('#'+id);el.value=r[k]||'';el.oninput=()=>{r[k]=el.value;if(k==='by')pref('by',el.value);touch();msgDirty||fillMsg()}}
+  $('#f-site').addEventListener('change',()=>{const m=past.find(x=>(x.site||'').trim()===r.site.trim());if(!m)return;let f=0;
+    for(const k of ['loc','client']){if(!r[k]&&m[k]){r[k]=m[k];$('#f-'+k).value=m[k];f=1}}if(f){touch();fillMsg();toast('Location and client filled in from your last visit to this site')}});
+  $('#back').onclick=back;
+  $('#addsec').onclick=()=>{r.sections.push({cat:'',items:{}});renderSecs();touch()};
+  $('#cam').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+  $('#gpsb').onclick=()=>getGps(true);showGps();if(r.fresh&&!r.gps)getGps(false);
+  $('#gal').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+  $('#delrec').onclick=async()=>{if(!(await ask('Delete this inspection and its photos? This cannot be undone.')))return;
+    clearTimeout(timer);const id=r.id;
+    try{if(!r.fresh)await remove(r);delete recs[id];renderList();toast('Inspection deleted')}catch(e){toast('Could not delete: '+emsg(e)+'. Only the person who created it, or an admin, can delete it.')}};
+  msgDirty=false;
+  const msg=$('#msg');msg.oninput=()=>{msgDirty=true;links()};
+  $('#to').oninput=links;
+  for(const id of ['wa','gm','mt'])$('#'+id).addEventListener('click',rememberMail);
+  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#msg').value);toast('Report copied. Paste it into any app.')}catch(e){$('#msg').select();toast('Select all and copy the message above.')}};
+  $('#pdf').onclick=()=>savePdf($('#pdf'));
+  $('#swa').onclick=()=>sendFlow('wa');$('#sem').onclick=()=>sendFlow('em');
+  $('#sharenow').onclick=()=>doShare().then(()=>{$('#next').style.display='none'}).catch(e=>{if(e&&e.name!=='AbortError')toast('Could not share: '+emsg(e))});
+  renderSecs();renderPhotos();fillMsg();
+}
+async function back(){
+  if(cur&&cur.fresh)delete recs[cur.id];
+  await flush();renderList();window.scrollTo(0,0);
+}
+
+function renderSecs(){
+  const r=cur;const el=$('#secs');
+  el.innerHTML=r.sections.map((s,i)=>`<div class="sec" data-i="${i}">
+   <select class="cat" aria-label="Checklist type"><option value="">Choose what you are inspecting…</option>${CATS.map(c=>`<option value="${c.k}"${c.k===s.cat?' selected':''}>${esc(c.n)}</option>`).join('')}</select>
+   <div class="sum"></div><div class="items"></div></div>`).join('');
+  r.sections.forEach((s,i)=>renderItems(i));
+}
+function renderItems(i){
+  const s=cur.sections[i];const box=$(`.sec[data-i="${i}"]`);const c=CAT[s.cat];
+  box.querySelector('.items').innerHTML=c?c.i.map(([k,n])=>{const it=s.items[k]||{};
+    return `<div class="it ${it.s||''}${it.n?' hasrm':''}" data-k="${k}"><div class="nm">${esc(n)}</div>
+    <select class="st" aria-label="${esc(n)}">${ST.map(([v,l])=>`<option value="${v}"${(it.s||'')===v?' selected':''}>${l}</option>`).join('')}</select>
+    <input class="rm" placeholder="Remark (what is wrong, where)" value="${esc(it.n||'')}"></div>`}).join(''):'';
+  sumUp(i);
+}
+function sumUp(i){
+  const s=cur.sections[i];const box=$(`.sec[data-i="${i}"]`);const c=CAT[s.cat];const sum=box.querySelector('.sum');
+  if(!c){sum.innerHTML=cur.sections.length>1?'<button class="link rmsec">Remove this checklist</button>':'';return}
+  let ok=0,nok=0,na=0;for(const [k] of c.i){const v=(s.items[k]||{}).s;if(v==='ok')ok++;else if(v==='nok')nok++;else if(v==='na')na++}
+  const left=c.i.length-ok-nok-na;
+  sum.innerHTML=`<span>${ok} OK</span>${nok?`<span class="n">${nok} Not OK</span>`:''}<span>${na} N/A</span><span>${left} to check</span>${left?'<button class="link allok">Mark rest OK</button>':''}${cur.sections.length>1?'<button class="link rmsec">Remove</button>':''}`;
+}
+document.addEventListener('change',e=>{
+  if(view!=='edit')return;const sec=e.target.closest('.sec');if(!sec)return;const i=+sec.dataset.i;const s=cur.sections[i];
+  if(e.target.classList.contains('cat')){s.cat=e.target.value;s.items={};renderItems(i);touch();fillMsg()}
+  else if(e.target.classList.contains('st')){const row=e.target.closest('.it');const k=row.dataset.k;const it=s.items[k]=s.items[k]||{};it.s=e.target.value;
+    row.classList.remove('ok','nok','na');if(it.s)row.classList.add(it.s);
+    if(it.s==='nok')row.querySelector('.rm').focus();
+    sumUp(i);touch();fillMsg()}
+});
+document.addEventListener('input',e=>{
+  if(view!=='edit'||!e.target.classList.contains('rm'))return;
+  const sec=e.target.closest('.sec');const s=cur.sections[+sec.dataset.i];const k=e.target.closest('.it').dataset.k;
+  (s.items[k]=s.items[k]||{}).n=e.target.value;e.target.closest('.it').classList.toggle('hasrm',!!e.target.value);touch();fillMsg();
+});
+document.addEventListener('click',async e=>{
+  if(view!=='edit')return;const sec=e.target.closest('.sec');if(!sec)return;const i=+sec.dataset.i;const s=cur.sections[i];
+  if(e.target.classList.contains('allok')){const c=CAT[s.cat];for(const [k] of c.i){const it=s.items[k]=s.items[k]||{};if(!it.s)it.s='ok'}renderItems(i);touch();fillMsg()}
+  if(e.target.classList.contains('rmsec')){if(Object.keys(s.items).length&&!(await ask('Remove this checklist and its answers?','Remove')))return;cur.sections.splice(i,1);renderSecs();touch();fillMsg()}
+});
+
+/* ---------- photos ---------- */
+const srcOf=p=>cache[p.id]||(p.path&&urls[p.path])||'';
+async function fillUrls(){
+  const need=[...new Set((cur?cur.photos:[]).map(p=>p.path).filter(x=>x&&!urls[x]))];
+  if(need.length){const {data}=await sb.storage.from('photos').createSignedUrls(need,3600);for(const d of data||[])if(d.signedUrl)urls[d.path]=d.signedUrl}
+  document.querySelectorAll('#photos img[data-k]').forEach(im=>{const p=cur&&cur.photos.find(x=>x.id===im.dataset.k);const u=p&&srcOf(p);if(u&&im.src!==u)im.src=u});
+}
+function renderPhotos(){
+  const el=$('#photos');if(!el)return;
+  el.innerHTML=cur.photos.map((p,i)=>`<div class="ph" data-i="${i}">${p.busy?'<div class="wait">Uploading photo…</div>':`<img alt="Site photo ${i+1}" data-k="${esc(p.id)}" src="${esc(srcOf(p))}">`}
+   <input class="cap" placeholder="Caption" value="${esc(p.cap||'')}" aria-label="Caption for photo ${i+1}"><button class="delph">Remove</button></div>`).join('');
+  el.oninput=e=>{if(!e.target.classList.contains('cap'))return;cur.photos[+e.target.closest('.ph').dataset.i].cap=e.target.value;touch();fillMsg()};
+  el.onclick=async e=>{if(!e.target.classList.contains('delph'))return;const i=+e.target.closest('.ph').dataset.i;const p=cur.photos[i];
+    if(!(await ask('Remove this photo?','Remove')))return;cur.photos.splice(i,1);if(p.path)sb.storage.from('photos').remove([p.path]).catch(()=>{});renderPhotos();touch();fillMsg()};
+  fillUrls().catch(()=>{});
+}
+function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('This image could not be read'));im.src=src})}
+async function stamp(file,max,qual){
+  const u=URL.createObjectURL(file);
+  try{const im=await loadImg(u);const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
+    const w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0,w,h);
+    const fs=Math.max(14,Math.round(w*0.026));const bh=Math.round(fs*1.8);
+    g.fillStyle='rgba(19,36,46,.78)';g.fillRect(0,h-bh,w,bh);g.fillStyle='#c4570f';g.fillRect(0,h-bh,Math.round(fs*.35),bh);
+    g.fillStyle='#fff';g.font=`600 ${fs}px Overpass, system-ui, sans-serif`;g.textBaseline='middle';
+    let t=fmt(Date.now())+(cur.site?'  ·  '+cur.site:'')+(cur.gps?'  ·  '+cur.gps.lat.toFixed(5)+', '+cur.gps.lng.toFixed(5):'');while(g.measureText(t).width>w-fs*1.6&&t.length>10)t=t.slice(0,-2);
+    g.fillText(t,Math.round(fs*.9),h-bh/2);
+    return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('Could not process photo')),'image/jpeg',qual));
+  }finally{URL.revokeObjectURL(u)}
+}
+const toDataURL=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
+async function addFiles(files){
+  const r=cur;
+  for(const f of files){
+    const p={id:rid(),cap:'',t:Date.now(),busy:true};r.photos.push(p);if(cur===r)renderPhotos();
+    try{
+      const blob=await stamp(f,1600,0.82);cache[p.id]=await toDataURL(blob);
+      const path=r.id+'/'+p.id+'.jpg';
+      const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});
+      if(error)throw error;
+      p.path=path;delete p.busy;
+    }catch(e){r.photos.splice(r.photos.indexOf(p),1);toast('Photo not added: '+emsg(e))}
+    if(cur===r){renderPhotos();touch();fillMsg()}else{delete r.fresh;try{await put(r)}catch(e){}}
+  }
+}
+
+/* ---------- GPS ---------- */
+function showGps(){const el=$('#gpst');if(!el)return;const g=cur.gps;el.textContent=g?`GPS: ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} (±${Math.round(g.acc)} m)`:'No GPS position yet';$('#gpsb').textContent=g?'Update GPS':'Get GPS location'}
+function getGps(loud){
+  if(!navigator.geolocation){if(loud)toast('GPS is not available on this device');return}
+  const r=cur;const b=$('#gpsb');if(b){b.disabled=true;b.textContent='Finding location…'}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    r.gps={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy||0,t:Date.now()};
+    if(cur===r){if(!r.fresh)touch();fillMsg();b.disabled=false;showGps()}else if(!r.fresh)put(r).catch(()=>{});
+  },e=>{if(loud)toast('Could not get GPS: '+e.message+'. Check that location is on and allowed for this site.');if(cur===r&&b){b.disabled=false;showGps()}},{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+const mapUrl=g=>`https://maps.google.com/?q=${g.lat.toFixed(6)},${g.lng.toFixed(6)}`;
+
+/* ---------- report text ---------- */
+let msgDirty=false;
+function reportText(r){
+  const L=[];const c=counts(r);
+  L.push('*SITE INSPECTION REPORT*');
+  L.push('Site: '+(r.site||'-'));
+  if(r.loc)L.push('Location: '+r.loc);
+  if(r.gps)L.push('GPS: '+mapUrl(r.gps));
+  if(r.client)L.push('Client: '+r.client);
+  if(r.ref)L.push('Element / level / grid: '+r.ref);
+  L.push('Date and time: '+fmt(r.createdAt));
+  if(r.by)L.push('Inspected by: '+r.by);
+  L.push('');L.push(`Summary: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked`);
+  for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;
+    L.push('');L.push('*'+cat.n+'*');
+    for(const [k,n] of cat.i){const it=s.items[k]||{};if(!it.s&&!it.n)continue;L.push(`- ${n}: ${STL[it.s||'']}${it.n?' ('+it.n+')':''}`)}
+    const left=cat.i.filter(([k])=>!(s.items[k]||{}).s).length;if(left)L.push(`- ${left} item${left>1?'s':''} not checked`)}
+  const nok=[];for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;for(const [k,n] of cat.i){const it=s.items[k]||{};if(it.s==='nok')nok.push(`- ${n}${it.n?': '+it.n:''}`)}}
+  if(nok.length){L.push('');L.push('*Non-conformities*');L.push(...nok)}
+  if(r.findings){L.push('');L.push('*Findings*');L.push(r.findings)}
+  if(r.actions){L.push('');L.push('*Action required*');L.push(r.actions)}
+  if(r.photos.length){L.push('');L.push(`Photos: ${r.photos.length} taken on site${r.photos.some(p=>p.cap)?' ('+r.photos.map((p,i)=>`${i+1}. ${p.cap||'no caption'}`).join('; ')+')':''}. Photos are in the PDF report.`)}
+  L.push('');L.push('Regards,');L.push(r.by||'');
+  return L.join('\n').trim();
+}
+function fillMsg(){if(view!=='edit'||msgDirty)return;const m=$('#msg');if(m){m.value=reportText(cur);links()}}
+function links(){
+  const t=$('#msg').value;const to=$('#to').value.replace(/\s/g,'');
+  const subj=`Site inspection report: ${cur.site||'site'}, ${new Date(cur.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}`;
+  const plain=t.replace(/\*/g,'');const cc=(settings.company||'').trim();
+  $('#ccnote').textContent=cc?'A copy also goes to '+cc+' (company email).':'';
+  $('#wa').href='https://wa.me/?text='+encodeURIComponent(t);
+  $('#gm').href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(to)+(cc?'&cc='+encodeURIComponent(cc):'')+'&su='+encodeURIComponent(subj)+'&body='+encodeURIComponent(plain);
+  $('#mt').href='mailto:'+encodeURIComponent(to).replace(/%2C/g,',').replace(/%40/g,'@')+'?'+(cc?'cc='+encodeURIComponent(cc).replace(/%40/g,'@')+'&':'')+'subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(plain);
+}
+function rememberMail(){const to=$('#to').value.split(',').map(s=>s.trim()).filter(s=>/.+@.+\..+/.test(s));if(!to.length)return;
+  const old=pref('mails').split('\n').filter(Boolean);pref('mails',[...new Set([...to,...old])].slice(0,30).join('\n'))}
+
+/* ---------- PDF ---------- */
+function loadJs(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('the PDF tool could not load. Check your internet connection.'));document.head.appendChild(s)})}
+async function photoData(p){
+  if(cache[p.id])return cache[p.id];
+  if(!p.path)throw new Error('missing photo');
+  const {data,error}=await sb.storage.from('photos').download(p.path);if(error)throw error;return cache[p.id]=await toDataURL(data);
+}
+async function makePdf(r){
+  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});
+  const M=14,W=182,B=280;let y;
+  const need=h=>{if(y+h>B){d.addPage();y=18}};
+  const ink=()=>d.setTextColor(19,36,46);
+  d.setFillColor(19,36,46);d.rect(0,0,210,28,'F');d.setFillColor(196,87,15);d.rect(0,28,210,2.2,'F');
+  d.setTextColor(255,255,255);d.setFont('helvetica','bold');d.setFontSize(18);d.text('Site inspection report',M,14);
+  d.setFont('helvetica','normal');d.setFontSize(10.5);d.text(d.splitTextToSize((r.site||'Untitled site')+'  |  '+fmt(r.createdAt),W),M,22);
+  y=40;
+  const meta=[['Site / project',r.site],['Location',r.loc],['GPS',r.gps?`${r.gps.lat.toFixed(6)}, ${r.gps.lng.toFixed(6)} (±${Math.round(r.gps.acc)} m)`:''],['Client',r.client],['Element / level / grid',r.ref],['Date and time',fmt(r.createdAt)],['Inspected by',r.by]];
+  d.setFontSize(10);
+  for(const [k,v] of meta){if(!v)continue;const ls=d.splitTextToSize(String(v),W-48);need(ls.length*4.6+2);ink();d.setFont('helvetica','bold');d.text(k,M,y);d.setFont('helvetica','normal');d.text(ls,M+48,y);y+=ls.length*4.6+1.6}
+  const c=counts(r);y+=2;need(12);
+  const box=(x,lab,n,col)=>{d.setDrawColor(...col);d.setLineWidth(.5);d.roundedRect(x,y,42,12,2,2,'S');d.setTextColor(...col);d.setFont('helvetica','bold');d.setFontSize(13);d.text(String(n),x+4,y+8);d.setFontSize(9);d.setFont('helvetica','normal');d.text(lab,x+14,y+7.6)};
+  box(M,'OK',c.ok,[23,112,58]);box(M+46,'Not OK',c.nok,[184,35,27]);box(M+92,'N/A',c.na,[95,108,116]);box(M+138,'Not checked',c.tot-c.done,[95,108,116]);
+  y+=20;d.setLineWidth(.2);
+  const head=t=>{need(16);y+=2;ink();d.setFont('helvetica','bold');d.setFontSize(12.5);d.text(t,M,y);y+=2.2;d.setDrawColor(196,87,15);d.setLineWidth(.9);d.line(M,y,M+W,y);d.setLineWidth(.2);y+=5.5};
+  const colr={ok:[23,112,58],nok:[184,35,27],na:[95,108,116],'':[150,158,163]};
+  for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;head(cat.n);
+    for(const [k,n] of cat.i){const it=s.items[k]||{};d.setFontSize(9.5);d.setFont('helvetica','normal');
+      const nl=d.splitTextToSize(n,98);const rl=it.n?d.splitTextToSize(it.n,W-128):[];const lines=Math.max(nl.length,rl.length);
+      need(lines*4.2+3);ink();d.text(nl,M,y);d.setFont('helvetica','bold');d.setTextColor(...colr[it.s||'']);d.text(STL[it.s||''],M+102,y);
+      d.setFont('helvetica','normal');d.setTextColor(70,80,88);if(rl.length)d.text(rl,M+128,y);
+      y+=lines*4.2;d.setDrawColor(222,226,228);d.line(M,y-1.8,M+W,y-1.8);y+=2.6}}
+  const para=(t,txt)=>{if(!txt)return;head(t);d.setFontSize(10);d.setFont('helvetica','normal');ink();for(const ln of d.splitTextToSize(txt,W)){need(5);d.text(ln,M,y);y+=4.8}y+=2};
+  para('Findings',r.findings);para('Action required / recommendations',r.actions);
+  const ph=r.photos.filter(p=>!p.busy);
+  if(ph.length){head('Site photographs');const cw=88,gap=6;
+    for(let i=0;i<ph.length;i+=2){const row=[];
+      for(const p of ph.slice(i,i+2)){try{const du=await photoData(p);const im=await loadImg(du);let h=cw*im.naturalHeight/im.naturalWidth;if(h>110)h=110;const w=h*im.naturalWidth/im.naturalHeight;row.push({p,du,w,h,n:ph.indexOf(p)+1})}catch(e){row.push({p,err:1,w:cw,h:10,n:ph.indexOf(p)+1})}}
+      d.setFontSize(9);const capH=Math.max(...row.map(o=>d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw).length))*4;
+      const rh=Math.max(...row.map(o=>o.h))+capH+6;need(rh);
+      row.forEach((o,j)=>{const x=M+j*(cw+gap);if(o.err){d.setTextColor(150);d.text('(photo could not be loaded)',x,y+5)}else d.addImage(o.du,'JPEG',x,y,o.w,o.h);
+        ink();d.setFont('helvetica','normal');d.text(d.splitTextToSize(`Photo ${o.n}${o.p.cap?': '+o.p.cap:''}`,cw),x,y+Math.max(...row.map(q=>q.h))+4.5)});
+      y+=rh}}
+  need(20);y+=8;ink();d.setFontSize(10);d.text('Inspected by: '+(r.by||'________________'),M,y);d.text('Signature: ________________',M+100,y);
+  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(8.5);d.setTextColor(120,128,134);d.text(`${r.site||'Site inspection'}  |  ${fmt(r.createdAt)}`,M,290);d.text(`Page ${i} of ${n}`,196,290,{align:'right'})}
+  return d.output('blob');
+}
+function fname(r){const t=new Date(r.createdAt);const p=n=>String(n).padStart(2,'0');
+  return `Inspection_${(r.site||'site').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,50)||'site'}_${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}.pdf`}
+function dlBlob(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function savePdf(b){
+  const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  try{await flush();dlBlob(await makePdf(cur),fname(cur));toast('PDF downloaded')}
+  catch(e){toast('Could not make the PDF: '+emsg(e))}
+  finally{b.disabled=false;b.textContent=old}
+}
+let pending=null;
+async function doShare(){
+  const {file,text,subj}=pending;
+  await navigator.share({files:[file],title:subj,text});
+}
+async function sendFlow(ch){
+  rememberMail();
+  try{navigator.clipboard.writeText($('#msg').value).catch(()=>{})}catch(e){}
+  const b=$(ch==='wa'?'#swa':'#sem');const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  const nx=$('#next');nx.style.display='none';$('#sharenow').style.display='none';
+  let blob;
+  try{await flush();blob=await makePdf(cur)}catch(e){toast('Could not make the PDF: '+emsg(e));b.disabled=false;b.textContent=old;return}
+  b.disabled=false;b.textContent=old;
+  const subj=`Site inspection report: ${cur.site||'site'}, ${new Date(cur.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}`;
+  const file=new File([blob],fname(cur),{type:'application/pdf'});
+  pending={file,text:$('#msg').value.replace(/\*/g,ch==='wa'?'*':''),subj};
+  const canFiles=navigator.canShare&&navigator.canShare({files:[file]});
+  const show=(t,shareBtn)=>{
+    $('#wa').style.display=ch==='wa'?'':'none';$('#gm').style.display=$('#mt').style.display=ch==='wa'?'none':'';
+    $('#sharenow').style.display=shareBtn?'':'none';$('#nextp').textContent=t;nx.style.display='block';nx.scrollIntoView({behavior:'smooth',block:'center'})};
+  if(canFiles){
+    try{await doShare();return}
+    catch(e){
+      if(e&&e.name==='AbortError')return;
+      show('The PDF report is ready. Tap Share now to pick '+(ch==='wa'?'WhatsApp':'your email app')+' with the PDF attached.',true);return}
+  }
+  dlBlob(blob,fname(cur));
+  show(`The PDF "${fname(cur)}" is downloaded. Tap below to open ${ch==='wa'?'WhatsApp':'your email'} with the message filled in, then attach the PDF from Downloads. The message is also copied.`,false);
+}
+
+/* ---------- team ---------- */
+async function renderTeam(){
+  view='team';cur=null;saveSt('');
+  $('#app').innerHTML=`<div class="bar"><button class="link" id="back">‹ All inspections</button></div>
+  <h2>Team access</h2>
+  <p class="note" style="margin-top:0">Anyone with an email at these domains can sign up and see every inspection.</p>
+  <div id="doms"></div><div class="row"><input id="nd" placeholder="yourcompany.com" autocomplete="off"><button id="addd" style="flex:0 0 auto">Add domain</button></div>
+  <h2>Individual people</h2>
+  <p class="note" style="margin-top:0">For people outside those domains, such as Gmail addresses. Admins can change these settings.</p>
+  <div id="ppl"></div><div class="row"><input id="ne" type="email" placeholder="name@example.com" autocomplete="off"><button id="adde" style="flex:0 0 auto">Add person</button></div>
+  <h2>Company email</h2>
+  <label class="f" style="margin-top:0">Copied on every report sent with the email links<input id="co" type="email" autocomplete="off" placeholder="reports@yourcompany.com"></label>`;
+  $('#back').onclick=renderList;
+  $('#co').value=settings.company||'';
+  $('#co').onchange=async()=>{const v=$('#co').value.trim();const {error}=await sb.from('app_settings').upsert({key:'company_email',value:v});if(error)toast('Not saved: '+emsg(error));else{settings.company=v;toast('Company email saved')}};
+  const load=async()=>{
+    const [d,e]=await Promise.all([sb.from('allowed_domains').select('domain').order('domain'),sb.from('allowed_emails').select('email,is_admin').order('email')]);
+    $('#doms').innerHTML=(d.data||[]).map(x=>`<div class="tm"><span>@${esc(x.domain)}</span><button class="danger" data-d="${esc(x.domain)}">Remove</button></div>`).join('')||'<p class="note">No domains yet.</p>';
+    $('#ppl').innerHTML=(e.data||[]).map(x=>`<div class="tm"><span>${esc(x.email)}${x.is_admin?' (admin)':''}</span><button class="ghost" data-a="${esc(x.email)}" data-v="${x.is_admin?'0':'1'}">${x.is_admin?'Remove admin':'Make admin'}</button>${x.email===me.email?'':`<button class="danger" data-e="${esc(x.email)}">Remove</button>`}</div>`).join('');
+  };
+  const run=async(p,ok)=>{const {error}=await p;if(error)toast(emsg(error));else{if(ok)toast(ok);load()}};
+  $('#addd').onclick=()=>{const v=$('#nd').value.trim().toLowerCase().replace(/^.*@/,'');if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v))return toast('Enter a domain like yourcompany.com');if(/^(gmail|yahoo|outlook|hotmail|live|icloud|rediffmail)\./.test(v))return toast('That is a public email service. Add individual people instead.');$('#nd').value='';run(sb.from('allowed_domains').upsert({domain:v}),'Domain added')};
+  $('#adde').onclick=()=>{const v=$('#ne').value.trim().toLowerCase();if(!/.+@.+\..+/.test(v))return toast('Enter an email address');$('#ne').value='';run(sb.from('allowed_emails').upsert({email:v}),'Person added')};
+  $('#app').onclick=async e=>{const t=e.target;
+    if(t.dataset.d&&await ask('Remove @'+t.dataset.d+'? People with that domain lose access.','Remove'))run(sb.from('allowed_domains').delete().eq('domain',t.dataset.d));
+    if(t.dataset.e&&await ask('Remove '+t.dataset.e+'?','Remove'))run(sb.from('allowed_emails').delete().eq('email',t.dataset.e));
+    if(t.dataset.a)run(sb.from('allowed_emails').update({is_admin:t.dataset.v==='1'}).eq('email',t.dataset.a));};
+  load();
+}
+
+/* ---------- start ---------- */
+function authView(msg){
+  view='auth';$('#menu').style.display='none';saveSt('');
+  $('#app').innerHTML=`<div class="auth"><div class="hero"><h2>Site inspection</h2><p>Sign in with your work email to see your team's inspections.</p></div>
+  <label class="f">Email<input id="ae" type="email" autocomplete="email" inputmode="email"></label>
+  <label class="f">Password<input id="ap" type="password" autocomplete="current-password"></label>
+  <div class="row"><button id="si">Sign in</button><button class="ghost" id="su">Create account</button></div>
+  <button class="link" id="fp">Forgot password?</button><p class="err" id="am"></p></div>`;
+  if(msg)$('#am').textContent=msg;
+  const ae=$('#ae');ae.value=pref('email');
+  const busy=(on)=>{$('#si').disabled=$('#su').disabled=on};
+  const say=(t,good)=>{const m=$('#am');m.textContent=t;m.className=good?'err ok':'err'};
+  $('#si').onclick=async()=>{busy(true);pref('email',ae.value.trim());const {error}=await sb.auth.signInWithPassword({email:ae.value.trim(),password:$('#ap').value});busy(false);if(error)say(/confirm/i.test(error.message)?'Please confirm your email first: open the link we emailed you.':'Could not sign in: '+error.message)};
+  $('#su').onclick=async()=>{const p=$('#ap').value;if(p.length<8)return say('Choose a password of at least 8 characters.');busy(true);pref('email',ae.value.trim());
+    const {data,error}=await sb.auth.signUp({email:ae.value.trim(),password:p,options:{emailRedirectTo:location.origin+location.pathname}});busy(false);
+    if(error)say('Could not create account: '+error.message);else if(!data.session)say('Account created. Open the confirmation link we just emailed you, then come back and sign in.',true)};
+  $('#fp').onclick=async()=>{const e=ae.value.trim();if(!e)return say('Enter your email first.');const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});say(error?'Could not send: '+error.message:'We emailed you a link to set a new password.',!error)};
+}
+function newPassView(){
+  view='auth';$('#app').innerHTML=`<div class="auth"><h2>Set a new password</h2><label class="f">New password<input id="np" type="password" autocomplete="new-password"></label><div class="row"><button id="sp">Save password</button></div><p class="err" id="am"></p></div>`;
+  $('#sp').onclick=async()=>{const p=$('#np').value;if(p.length<8){$('#am').textContent='At least 8 characters, please.';return}const {error}=await sb.auth.updateUser({password:p});if(error)$('#am').textContent=error.message;else{toast('Password saved');enter()}};
+}
+let sub=null,entering=false,recovery=false;
+async function enter(){
+  if(entering)return;entering=true;
+  try{
+    const {data:{user}}=await sb.auth.getUser();if(!user){authView();return}
+    me={id:user.id,email:(user.email||'').toLowerCase(),admin:false};
+    let {data:mem}=await sb.rpc('is_member');
+    if(!mem){const {data:ex}=await sb.rpc('admin_exists');
+      if(ex===false){ $('#app').innerHTML=`<div class="auth"><h2>Set up your team</h2><p>No one manages this app yet. Make ${esc(me.email)} the admin? You can then add your company domain and other people.</p><div class="row"><button id="ca">Make me the admin</button><button class="ghost" id="so">Sign out</button></div></div>`;
+        $('#ca').onclick=async()=>{const {error}=await sb.rpc('claim_admin');if(error)toast(emsg(error));entering=false;enter()};$('#so').onclick=()=>sb.auth.signOut();return}
+      $('#app').innerHTML=`<div class="auth"><h2>Waiting for access</h2><p>${esc(me.email)} isn't on your team's list yet. Ask your admin to add your email or your company domain, then tap Try again.</p><div class="row"><button id="ta">Try again</button><button class="ghost" id="so">Sign out</button></div></div>`;
+      $('#ta').onclick=()=>{entering=false;enter()};$('#so').onclick=()=>sb.auth.signOut();return}
+    const {data:ad}=await sb.rpc('is_admin');me.admin=!!ad;
+    const st=await sb.from('app_settings').select('value').eq('key','company_email').maybeSingle();settings.company=(st.data&&st.data.value)||'';
+    const {data,error}=await sb.from('inspections').select('id,data,created_by_email').order('created_at',{ascending:false});
+    if(error)throw error;
+    recs={};for(const row of data)recs[row.id]=Object.assign({},row.data,{_by:row.created_by_email});
+    const mb=$('#menu');mb.style.display='';mb.onclick=menu;
+    renderList();
+    if(!sub)sub=sb.channel('inspections').on('postgres_changes',{event:'*',schema:'public',table:'inspections'},pl=>{
+      if(pl.eventType==='DELETE'){const id=pl.old&&pl.old.id;if(id&&!(cur&&cur.id===id))delete recs[id]}
+      else{const row=pl.new;if(row&&!(cur&&cur.id===row.id))recs[row.id]=Object.assign({},row.data,{_by:row.created_by_email})}
+      if(view==='list')fillList();
+    }).subscribe();
+  }catch(e){$('#app').innerHTML=`<div class="auth"><h2>Can't load inspections</h2><p class="err"></p><div class="row"><button id="ta">Try again</button></div></div>`;$('#app .err').textContent=emsg(e);$('#ta').onclick=()=>{entering=false;enter()}}
+  finally{entering=false}
+}
+async function menu(){
+  if(view==='edit')await back();
+  const box=$('#modal');$('#mq').innerHTML=`Signed in as ${esc(me.email)}${me.admin?' (admin)':''}`;
+  const btns=box.querySelector('.row');const keep=btns.innerHTML;
+  btns.innerHTML=`${me.admin?'<button id="mteam">Team access</button>':''}<button class="ghost" id="mout">Sign out</button><button class="ghost" id="mcl">Close</button>`;
+  box.style.display='flex';const close=()=>{box.style.display='none';btns.innerHTML=keep};
+  $('#mcl').onclick=close;$('#mout').onclick=async()=>{close();if(sub){sb.removeChannel(sub);sub=null}await sb.auth.signOut()};
+  if(me.admin)$('#mteam').onclick=()=>{close();renderTeam()};
+}
+async function start(){
+  if(!sb){$('#app').innerHTML='<p class="empty">This app is not connected to its database yet.</p>';return}
+  sb.auth.onAuthStateChange((ev)=>{
+    if(ev==='PASSWORD_RECOVERY'){recovery=true;newPassView()}
+    else if(ev==='SIGNED_OUT'){me=null;recs={};authView()}
+    else if(ev==='SIGNED_IN'&&!recovery&&(!me))setTimeout(enter,0);
+  });
+  const {data:{session}}=await sb.auth.getSession();
+  if(session&&!/type=recovery/.test(location.hash))enter();else if(!session)authView();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+start();
+}
+</script>
+</body></html>
