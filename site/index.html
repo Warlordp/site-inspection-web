@@ -363,10 +363,10 @@ function reportText(r){
   if(r.receipt)L.push('Receipt No: '+r.receipt);
   L.push('Date and time: '+fmt(r.createdAt));
   if(r.by)L.push('Inspected by: '+r.by);
-  L.push('');L.push(`Summary: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked`);
+  L.push('');L.push(`Summary: ${c.ok} OK, ${c.nok} Not OK, ${c.tot-c.done} not checked`);
   for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;
     L.push('');L.push('*'+cat.n+'*');
-    for(const [k,n] of cat.i){const it=s.items[k]||{};if(!it.s&&!it.n)continue;L.push(`- ${n}: ${STL[it.s||'']}${it.n?' ('+it.n+')':''}`)}
+    for(const [k,n] of cat.i){const it=s.items[k]||{};if((!it.s&&!it.n)||it.s==='na')continue;L.push(`- ${n}: ${STL[it.s||'']}${it.n?' ('+it.n+')':''}`)}
     const left=cat.i.filter(([k])=>!(s.items[k]||{}).s).length;if(left)L.push(`- ${left} item${left>1?'s':''} not checked`)}
   const nok=[];for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;for(const [k,n] of cat.i){const it=s.items[k]||{};if(it.s==='nok')nok.push(`- ${n}${it.n?': '+it.n:''}`)}}
   if(nok.length){L.push('');L.push('*Non-conformities*');L.push(...nok)}
@@ -411,7 +411,7 @@ function commentLines(r){
   if(nok.length){if(L.length)L.push('');L.push('Non-conformities:',...nok)}
   if(r.actions){if(L.length)L.push('');L.push('Action required:',...r.actions.split('\n'))}
   const c=counts(r);
-  if(c.tot){if(L.length)L.push('');L.push(`Checklist: ${c.ok} OK, ${c.nok} Not OK, ${c.na} N/A, ${c.tot-c.done} not checked (details in Annexure A).`)}
+  if(c.tot>c.na){if(L.length)L.push('');L.push(`Checklist: ${c.ok} OK, ${c.nok} Not OK${c.tot-c.done?`, ${c.tot-c.done} not checked`:''}${c.tot>c.na?' (details in Annexure A)':''}.`)}
   const ph=r.photos.filter(p=>!p.busy).length;if(ph)L.push(`Site photographs: ${ph} (Annexure B).`);
   return L;
 }
@@ -470,13 +470,13 @@ async function makePdf(r){
   const ann=()=>{d.addPage('letter');header();return 44};
   let need;const head=(t)=>{need(14);d.setFont('helvetica','bold');d.setFontSize(11.5);K();T(t,M,y);y+=2;d.setLineWidth(.5);d.line(M,y,X2,y);y+=5.5};
   need=h=>{if(y+h>266)y=ann()};
-  const hasCat=r.sections.some(s=>CAT[s.cat]);const ph=r.photos.filter(p=>!p.busy);
+  const hasCat=r.sections.some(s=>CAT[s.cat]&&!CAT[s.cat].i.every(([k])=>(s.items[k]||{}).s==='na'));const ph=r.photos.filter(p=>!p.busy);
   if(over.length||hasCat||ph.length)y=ann();
   if(over.length){head("Consultant's comments (continued)");d.setFont('helvetica','normal');d.setFontSize(9.5);for(const t of over){need(5.5);T(t,M,y);y+=5.2}y+=3}
   const colr={ok:[23,112,58],nok:[184,35,27],na:[95,108,116],'':[150,158,163]};
   if(hasCat){head('Annexure A: Inspection checklist');
-    for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;need(12);d.setFont('helvetica','bold');d.setFontSize(10);K();T(cat.n,M,y);y+=5.5;
-      for(const [k,n] of cat.i){const it=s.items[k]||{};d.setFontSize(9);d.setFont('helvetica','normal');
+    for(const s of r.sections){const cat=CAT[s.cat];if(!cat||cat.i.every(([k])=>(s.items[k]||{}).s==='na'))continue;need(12);d.setFont('helvetica','bold');d.setFontSize(10);K();T(cat.n,M,y);y+=5.5;
+      for(const [k,n] of cat.i){const it=s.items[k]||{};if(it.s==='na')continue;d.setFontSize(9);d.setFont('helvetica','normal');
         const nl2=d.splitTextToSize(n,100);const rl=it.n?d.splitTextToSize(it.n,W-134):[];const lines=Math.max(nl2.length,rl.length);
         need(lines*4+3);K();T(nl2,M+2,y);d.setFont('helvetica','bold');d.setTextColor(...colr[it.s||'']);T(STL[it.s||''],M+106,y);
         d.setFont('helvetica','normal');d.setTextColor(60,60,60);if(rl.length)T(rl,M+132,y);
