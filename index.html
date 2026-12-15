@@ -243,6 +243,7 @@ function openRec(r){
   <div class="two"><label class="f">Site incharge<input id="f-inch" list="inch" autocomplete="off"></label><label class="f">Contractor<input id="f-contr" list="contr" autocomplete="off"></label></div>
   ${dlist('inch','incharge')}${dlist('contr','contractor')}
   <h2>Send report</h2>
+  ${r.draft?'<p class="note" style="margin-top:0">Submit the inspection first. The PDF report can be saved and sent once it is submitted.</p><div style="display:none">':'<div>'}
   <div class="share"><label class="f" style="margin-top:0">Email to (optional; leave blank to choose in your mail app)<input id="to" type="email" multiple list="mails" placeholder="name@example.com, another@example.com"></label>
   <datalist id="mails">${pref('mails').split('\n').filter(Boolean).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
   <p class="note" id="ccnote"></p>
@@ -251,7 +252,7 @@ function openRec(r){
   <div id="next" class="nextbox" style="display:none"><p id="nextp"></p>
   <div class="row"><button class="wa" id="sharenow" style="display:none">Share now</button><a class="btn wa" id="wa" target="_blank" rel="noopener">Open WhatsApp</a><a class="btn" id="gm" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="mt">Other mail app</a></div></div>
   <div class="row"><button class="ghost" id="copy">Copy message</button><button class="ghost" id="pdf">Download PDF</button></div>
-  <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div>
+  <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div></div>
   <div class="row" style="margin-top:28px"><button id="submit2"></button></div>
   ${r.draft?'<div class="row"><button class="danger" id="deldraft">Delete draft</button></div>':me.admin?'<div class="row"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:12px">Only an admin can delete submitted inspections.</p>'}`;
   $('#when').textContent=fmt(r.createdAt);
@@ -527,6 +528,8 @@ function fname(r){const t=new Date(r.createdAt);const p=n=>String(n).padStart(2,
   return `Inspection_${(r.site||'site').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,50)||'site'}_${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}.pdf`}
 function dlBlob(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 async function savePdf(b){
+  if(cur.draft){toast('Submit the inspection first. PDFs can only be made from submitted reports.');return}
+  if(cur.dirty){toast('Tap Save changes first, so the PDF matches the saved report.');return}
   const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
   try{await flush();dlBlob(await makePdf(cur),fname(cur));toast('PDF downloaded')}
   catch(e){toast('Could not make the PDF: '+emsg(e))}
@@ -538,6 +541,8 @@ async function doShare(){
   await navigator.share({files:[file],title:subj,text});
 }
 async function sendFlow(ch){
+  if(cur.draft){toast('Submit the inspection first. PDFs can only be made from submitted reports.');return}
+  if(cur.dirty){toast('Tap Save changes first, so the PDF matches the saved report.');return}
   rememberMail();
   try{navigator.clipboard.writeText($('#msg').value).catch(()=>{})}catch(e){}
   const b=$(ch==='wa'?'#swa':'#sem');const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
