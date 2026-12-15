@@ -81,7 +81,7 @@ button:disabled{opacity:.55}
 .by{font-size:13px;color:var(--mute)}
 .nextbox{margin-top:12px;border:2px solid var(--hv);border-radius:12px;padding:12px}
 .nextbox p{margin:0;font-size:15px}
-.bar{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px;flex-wrap:wrap}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px;flex-wrap:wrap;gap:8px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 16px;border-radius:12px;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 24px #0005;display:none;z-index:20}
 #modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 #modal .box{background:var(--card);color:var(--ink);border-radius:14px;padding:18px;max-width:420px;width:100%}
@@ -129,7 +129,14 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 function ask(m,yes='Delete'){return new Promise(r=>{$('#mq').textContent=m;$('#myes').textContent=yes;const md=$('#modal');md.style.display='flex';const done=v=>{md.style.display='none';r(v)};$('#mno').onclick=()=>done(false);$('#myes').onclick=()=>done(true)})}
 
 /* ---------- storage ---------- */
-function clean(r){const c=JSON.parse(JSON.stringify(r));delete c.fresh;delete c._by;delete c._byId;c.photos=c.photos.filter(p=>!p.busy);return c}
+function clean(r,keepLocal){const c=JSON.parse(JSON.stringify(r));delete c.fresh;delete c._by;delete c._byId;delete c.draft;delete c.dirty;delete c.owner;c.photos=c.photos.filter(p=>!p.busy);if(!keepLocal)for(const p of c.photos)delete p.d;return c}
+let drafts={};
+const idb=()=>new Promise((res,rej)=>{const q=indexedDB.open('si-drafts',1);q.onupgradeneeded=()=>q.result.createObjectStore('d',{keyPath:'id'});q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('d',mode);const st=tx.objectStore('d');const q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})}
+const draftKey=()=>'u:'+me.id;
+async function loadDrafts(){try{const all=await idbDo('readonly',st=>st.getAll());drafts={};for(const d of all||[])if(d.owner===draftKey())drafts[d.id]=Object.assign(d,{draft:true})}catch(e){drafts={}}}
+async function saveDraft(r){const c=clean(r,true);c.owner=draftKey();await idbDo('readwrite',st=>st.put(c))}
+async function dropDraft(id){await idbDo('readwrite',st=>st.delete(id))}
 async function put(r){
   const {error}=await sb.from('inspections').upsert({id:r.id,data:clean(r),created_at:new Date(r.createdAt).toISOString(),updated_at:new Date().toISOString()});
   if(error)throw error;
@@ -142,14 +149,36 @@ async function remove(r){
 }
 let writing=false,again=false,timer=null;
 function saveSt(t){$('#sst').textContent=t}
-function touch(){if(!cur)return;delete cur.fresh;cur.updatedAt=Date.now();saveSt('Saving…');clearTimeout(timer);timer=setTimeout(flush,700)}
+function touch(){if(!cur)return;delete cur.fresh;cur.updatedAt=Date.now();
+  if(cur.draft){drafts[cur.id]=cur;saveSt('Draft saved on this device');clearTimeout(timer);timer=setTimeout(flush,600)}
+  else{cur.dirty=true;saveSt('Unsaved changes')}
+  subBtn();}
 async function flush(){
-  clearTimeout(timer);if(!cur||cur.fresh)return;
+  clearTimeout(timer);if(!cur||cur.fresh||!cur.draft)return;
   if(writing){again=true;return}
   writing=true;const r=cur;
-  try{await put(r);saveSt('Saved')}
-  catch(e){saveSt('Not saved');toast('Could not save: '+emsg(e)+'. Check your internet connection; it will retry when you edit again.')}
+  try{await saveDraft(r)}catch(e){saveSt('Draft not saved');toast('Could not save the draft on this device: '+emsg(e))}
   writing=false;if(again){again=false;flush()}
+}
+function subBtn(){for(const b of [$('#submit'),$('#submit2')]){if(!b||!cur)continue;b.disabled=!(cur.draft||cur.dirty);b.textContent=cur.draft?'Submit inspection':(cur.dirty?'Save changes':'All changes saved')}}
+async function submit(){
+  const r=cur;if(!r)return;
+  if(!r.site.trim()){toast('Enter the project name before submitting.');$('#f-site').focus();return}
+  if(r.photos.some(p=>p.busy)){toast('Wait for the photos to finish adding.');return}
+  if(r.draft&&!(await ask('Submit this inspection? It will be shared with your team and can then only be deleted by an admin.','Submit')))return;
+  for(const b of [$('#submit'),$('#submit2')])if(b){b.disabled=true;b.textContent=r.draft?'Submitting…':'Saving…'}
+  try{
+    for(const p of r.photos){if(p.path||!p.d)continue;const blob=await (await fetch(p.d)).blob();const path=r.id+'/'+p.id+'.jpg';
+      const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;p.path=path;cache[p.id]=p.d}
+    await put(r);
+    const wasDraft=r.draft;
+    if(wasDraft){delete drafts[r.id];dropDraft(r.id).catch(()=>{})}
+    for(const p of r.photos)delete p.d;delete r.draft;delete r.dirty;
+    recs[r.id]=Object.assign(JSON.parse(JSON.stringify(r)),{_by:r._by||me.email,_byId:r._byId||me.id});
+    if(cur===r)saveSt('Submitted');toast(wasDraft?'Inspection submitted':'Changes saved');
+    if(wasDraft&&cur===r)openRec(r);
+  }catch(e){toast('Could not submit: '+emsg(e)+'. Check your internet connection and try again.')}
+  if(cur===r)subBtn();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 
@@ -168,26 +197,27 @@ function renderList(){
 function fillList(){
   const el=$('#list');if(!el)return;
   const t=q.trim().toLowerCase();
-  const rs=Object.values(recs).filter(r=>!r.fresh).filter(r=>!t||[r.site,r.loc,r.ref,r.findings,r.client].join(' ').toLowerCase().includes(t)).sort((a,b)=>b.createdAt-a.createdAt);
+  const rs=[...Object.values(drafts),...Object.values(recs).filter(r=>!drafts[r.id])].filter(r=>!r.fresh).filter(r=>!t||[r.site,r.loc,r.ref,r.findings,r.client].join(' ').toLowerCase().includes(t)).sort((a,b)=>(b.draft?1:0)-(a.draft?1:0)||b.createdAt-a.createdAt);
   if(!rs.length){el.innerHTML=`<p class="empty">${t?'No inspections match that search.':'No inspections yet. Tap New inspection when you reach site.'}</p>`;return}
   el.innerHTML=rs.map(r=>{const c=counts(r);const cats=(r.sections||[]).map(s=>CAT[s.cat]?.n).filter(Boolean).join(', ');
     return `<button class="card" data-id="${esc(r.id)}"><b>${esc(r.site||'Untitled site')}</b><span class="m">${esc(fmt(r.createdAt))}${r.ref?' · '+esc(r.ref):''}</span>${r.by||r._by?`<div class="by">By ${esc(r.by||r._by)}</div>`:''}${cats?`<div class="m">${esc(cats)}</div>`:''}
-    <div class="chips">${c.nok?`<span class="chip n">${c.nok} Not OK</span>`:''}${c.ok?`<span class="chip o">${c.ok} OK</span>`:''}<span class="chip">${c.done}/${c.tot} checked</span>${(r.photos||[]).length?`<span class="chip">${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div></button>`}).join('');
-  el.onclick=e=>{const b=e.target.closest('.card');if(b&&recs[b.dataset.id])openRec(recs[b.dataset.id])};
+    <div class="chips">${r.draft?'<span class="chip n">Draft, not submitted</span>':''}${c.nok?`<span class="chip n">${c.nok} Not OK</span>`:''}${c.ok?`<span class="chip o">${c.ok} OK</span>`:''}<span class="chip">${c.done}/${c.tot} checked</span>${(r.photos||[]).length?`<span class="chip">${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div></button>`}).join('');
+  el.onclick=e=>{const b=e.target.closest('.card');if(!b)return;const id=b.dataset.id;if(drafts[id])openRec(drafts[id]);else if(recs[id])openRec(JSON.parse(JSON.stringify(recs[id])))};
 }
 function newRec(){
   const now=Date.now();
-  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',drawing:'',rev:'',grade:'',receipt:String(Math.max(0,...Object.values(recs).map(x=>parseInt(x.receipt)||0))+1),status:'',consultant:'',incharge:'',contractor:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true};
-  recs[r.id]=r;openRec(r);
+  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',drawing:'',rev:'',grade:'',receipt:String(Math.max(0,...[...Object.values(recs),...Object.values(drafts)].map(x=>parseInt(x.receipt)||0))+1),status:'',consultant:'',incharge:'',contractor:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true,draft:true};
+  openRec(r);
 }
 
 /* ---------- edit view ---------- */
 const FIELDS=[['f-site','site'],['f-loc','loc'],['f-client','client'],['f-by','by'],['f-ref','ref'],['f-drawing','drawing'],['f-rev','rev'],['f-grade','grade'],['f-receipt','receipt'],['f-status','status'],['f-cons','consultant'],['f-inch','incharge'],['f-contr','contractor'],['f-findings','findings'],['f-actions','actions']];
 function openRec(r){
-  cur=r;view='edit';saveSt(r.fresh?'':'Saved');
+  cur=r;view='edit';saveSt(r.draft?(r.fresh?'New draft':'Draft on this device'):'Submitted');
   const past=Object.values(recs).filter(x=>x!==r&&!x.fresh).sort((a,b)=>b.createdAt-a.createdAt);
   const dlist=(id,k)=>`<datalist id="${id}">${[...new Set(past.map(x=>(x[k]||'').trim()).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
-  $('#app').innerHTML=`<div class="bar"><button class="link" id="back">‹ All inspections</button></div>
+  $('#app').innerHTML=`<div class="bar"><button class="link" id="back">‹ All inspections</button><button id="submit" style="min-height:40px;padding:6px 14px;font-size:15px"></button></div>
+  ${r.draft?'<p class="note" style="margin:0 0 10px">This is a draft saved only on this device. Tap Submit inspection when it is complete to share it with your team.</p>':''}
   <div class="stamp"><div><small>Date and time of inspection</small><b id="when"></b><small>Taken from this device when you started.</small></div></div>
   <label class="f">Project<input id="f-site" list="sites" autocomplete="off" placeholder="e.g. Sunrise Residency, Tower B"></label>
   ${dlist('sites','site')}${dlist('locs','loc')}${dlist('clients','client')}${dlist('bys','by')}
@@ -222,19 +252,21 @@ function openRec(r){
   <div class="row"><button class="wa" id="sharenow" style="display:none">Share now</button><a class="btn wa" id="wa" target="_blank" rel="noopener">Open WhatsApp</a><a class="btn" id="gm" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="mt">Other mail app</a></div></div>
   <div class="row"><button class="ghost" id="copy">Copy message</button><button class="ghost" id="pdf">Download PDF</button></div>
   <p class="note">Send makes the PDF report with all your photos and opens your phone's share screen with the PDF attached. Pick WhatsApp (then contacts or a group) or your email app.</p></div>
-  ${(r.fresh||me.admin)?'<div class="row" style="margin-top:28px"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:28px">Only an admin can delete inspections.</p>'}`;
+  <div class="row" style="margin-top:28px"><button id="submit2"></button></div>
+  ${r.draft?'<div class="row"><button class="danger" id="deldraft">Delete draft</button></div>':me.admin?'<div class="row"><button class="danger" id="delrec">Delete this inspection</button></div>':'<p class="note" style="margin-top:12px">Only an admin can delete submitted inspections.</p>'}`;
   $('#when').textContent=fmt(r.createdAt);
   for(const [id,k] of FIELDS){const el=$('#'+id);el.value=r[k]||'';el.oninput=()=>{r[k]=el.value;if(k==='by')pref('by',el.value);touch();msgDirty||fillMsg()}}
   $('#f-site').addEventListener('change',()=>{const m=past.find(x=>(x.site||'').trim()===r.site.trim());if(!m)return;let f=0;
     for(const k of ['loc','client']){if(!r[k]&&m[k]){r[k]=m[k];$('#f-'+k).value=m[k];f=1}}if(f){touch();fillMsg();toast('Location and client filled in from your last visit to this site')}});
-  $('#back').onclick=back;
+  $('#back').onclick=back;$('#submit').onclick=submit;$('#submit2').onclick=submit;subBtn();
+  if($('#deldraft'))$('#deldraft').onclick=async()=>{if(!(await ask('Delete this draft? It has not been submitted, so it will be lost.')))return;clearTimeout(timer);delete drafts[r.id];dropDraft(r.id).catch(()=>{});renderList();toast('Draft deleted')};
   $('#addsec').onclick=()=>{r.sections.push({cat:'',items:{}});renderSecs();touch()};
   $('#cam').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
   $('#gpsb').onclick=()=>getGps(true);showGps();if(r.fresh&&!r.gps)getGps(false);
   $('#gal').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
   if($('#delrec'))$('#delrec').onclick=async()=>{if(!(await ask('Delete this inspection and its photos? This cannot be undone.')))return;
     clearTimeout(timer);const id=r.id;
-    try{if(!r.fresh)await remove(r);delete recs[id];renderList();toast('Inspection deleted')}catch(e){toast('Could not delete: '+emsg(e)+'. Only an admin can delete inspections.')}};
+    try{await remove(r);delete recs[id];renderList();toast('Inspection deleted')}catch(e){toast('Could not delete: '+emsg(e)+'. Only an admin can delete inspections.')}};
   msgDirty=false;
   const msg=$('#msg');msg.oninput=()=>{msgDirty=true;links()};
   $('#to').oninput=links;
@@ -246,7 +278,7 @@ function openRec(r){
   renderSecs();renderPhotos();fillMsg();
 }
 async function back(){
-  if(cur&&cur.fresh)delete recs[cur.id];
+  if(cur&&!cur.draft&&cur.dirty&&!(await ask('You have changes that are not saved. Leave without saving them?','Leave')))return;
   await flush();renderList();window.scrollTo(0,0);
 }
 
@@ -292,7 +324,7 @@ document.addEventListener('click',async e=>{
 });
 
 /* ---------- photos ---------- */
-const srcOf=p=>cache[p.id]||(p.path&&urls[p.path])||'';
+const srcOf=p=>cache[p.id]||p.d||(p.path&&urls[p.path])||'';
 async function fillUrls(){
   const need=[...new Set((cur?cur.photos:[]).map(p=>p.path).filter(x=>x&&!urls[x]))];
   if(need.length){const {data}=await sb.storage.from('photos').createSignedUrls(need,3600);for(const d of data||[])if(d.signedUrl)urls[d.path]=d.signedUrl}
@@ -300,11 +332,11 @@ async function fillUrls(){
 }
 function renderPhotos(){
   const el=$('#photos');if(!el)return;
-  el.innerHTML=cur.photos.map((p,i)=>`<div class="ph" data-i="${i}">${p.busy?'<div class="wait">Uploading photo…</div>':`<img alt="Site photo ${i+1}" data-k="${esc(p.id)}" src="${esc(srcOf(p))}">`}
+  el.innerHTML=cur.photos.map((p,i)=>`<div class="ph" data-i="${i}">${p.busy?'<div class="wait">Adding photo…</div>':`<img alt="Site photo ${i+1}" data-k="${esc(p.id)}" src="${esc(srcOf(p))}">`}
    <input class="cap" placeholder="Caption" value="${esc(p.cap||'')}" aria-label="Caption for photo ${i+1}"><button class="delph">Remove</button></div>`).join('');
   el.oninput=e=>{if(!e.target.classList.contains('cap'))return;cur.photos[+e.target.closest('.ph').dataset.i].cap=e.target.value;touch();fillMsg()};
   el.onclick=async e=>{if(!e.target.classList.contains('delph'))return;const i=+e.target.closest('.ph').dataset.i;const p=cur.photos[i];
-    if(!(await ask('Remove this photo?','Remove')))return;cur.photos.splice(i,1);if(p.path)sb.storage.from('photos').remove([p.path]).catch(()=>{});renderPhotos();touch();fillMsg()};
+    if(!(await ask('Remove this photo?','Remove')))return;cur.photos.splice(i,1);renderPhotos();touch();fillMsg()};
   fillUrls().catch(()=>{});
 }
 function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('This image could not be read'));im.src=src})}
@@ -327,13 +359,10 @@ async function addFiles(files){
   for(const f of files){
     const p={id:rid(),cap:'',t:Date.now(),busy:true};r.photos.push(p);if(cur===r)renderPhotos();
     try{
-      const blob=await stamp(f,1600,0.82);cache[p.id]=await toDataURL(blob);
-      const path=r.id+'/'+p.id+'.jpg';
-      const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});
-      if(error)throw error;
-      p.path=path;delete p.busy;
+      const blob=await stamp(f,1600,0.82);p.d=await toDataURL(blob);cache[p.id]=p.d;
+      delete p.busy;
     }catch(e){r.photos.splice(r.photos.indexOf(p),1);toast('Photo not added: '+emsg(e))}
-    if(cur===r){renderPhotos();touch();fillMsg()}else{delete r.fresh;try{await put(r)}catch(e){}}
+    if(cur===r){renderPhotos();touch();fillMsg()}else if(r.draft){delete r.fresh;drafts[r.id]=r;saveDraft(r).catch(()=>{})}
   }
 }
 
@@ -344,7 +373,7 @@ function getGps(loud){
   const r=cur;const b=$('#gpsb');if(b){b.disabled=true;b.textContent='Finding location…'}
   navigator.geolocation.getCurrentPosition(pos=>{
     r.gps={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy||0,t:Date.now()};
-    if(cur===r){if(!r.fresh)touch();fillMsg();b.disabled=false;showGps()}else if(!r.fresh)put(r).catch(()=>{});
+    if(cur===r){if(!r.fresh)touch();fillMsg();b.disabled=false;showGps()}
   },e=>{if(loud)toast('Could not get GPS: '+e.message+'. Check that location is on and allowed for this site.');if(cur===r&&b){b.disabled=false;showGps()}},{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
 }
 const mapUrl=g=>`https://maps.google.com/?q=${g.lat.toFixed(6)},${g.lng.toFixed(6)}`;
@@ -394,7 +423,7 @@ function rememberMail(){const to=$('#to').value.split(',').map(s=>s.trim()).filt
 /* ---------- PDF ---------- */
 function loadJs(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('the PDF tool could not load. Check your internet connection.'));document.head.appendChild(s)})}
 async function photoData(p){
-  if(cache[p.id])return cache[p.id];
+  if(cache[p.id])return cache[p.id];if(p.d)return p.d;
   if(!p.path)throw new Error('missing photo');
   const {data,error}=await sb.storage.from('photos').download(p.path);if(error)throw error;return cache[p.id]=await toDataURL(data);
 }
@@ -602,6 +631,7 @@ async function enter(){
     const st=await sb.from('app_settings').select('value').eq('key','company_email').maybeSingle();settings.company=(st.data&&st.data.value)||'';
     const {data,error}=await sb.from('inspections').select('id,data,created_by_email,created_by').order('created_at',{ascending:false});
     if(error)throw error;
+    await loadDrafts();
     recs={};for(const row of data)recs[row.id]=Object.assign({},row.data,{_by:row.created_by_email,_byId:row.created_by});
     const mb=$('#menu');mb.style.display='';mb.onclick=menu;
     renderList();
