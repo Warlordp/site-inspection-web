@@ -187,26 +187,49 @@ function counts(r){let ok=0,nok=0,na=0,tot=0;for(const s of r.sections||[]){cons
 function renderList(){
   view='list';cur=null;saveSt('');$('#app').onclick=null;
   $('#app').innerHTML=`<div class="hero"><h2>Site visits</h2><p>Checklist, photos and findings, stamped with today's date and time.</p><button id="new">+ New inspection</button></div>
-  <input id="q" type="search" placeholder="Search site, location or findings" aria-label="Search">
+  <input id="q" type="search" placeholder="Search company, project, receipt no or findings" aria-label="Search">
   <div id="list" style="margin-top:12px"></div>
   <p class="note">Everyone on your team sees the same list. Changes appear for others within a few seconds. Signed in as ${esc(me.email)}.</p>`;
   $('#new').onclick=newRec;
   const qi=$('#q');qi.value=q;qi.oninput=()=>{q=qi.value;fillList()};
   fillList();
 }
+let nav={co:null,site:null};
+const NOCO='No company',NOSITE='Untitled site';
+const coOf=r=>(r.client||'').trim()||NOCO, siteOf=r=>(r.site||'').trim()||NOSITE;
+function recCard(r){const c=counts(r);const cats=(r.sections||[]).map(s=>CAT[s.cat]?.n).filter(Boolean).join(', ');
+  return `<button class="card" data-id="${esc(r.id)}"><b>${esc(r.ref||siteOf(r))}</b><span class="m">${esc(fmt(r.createdAt))}${r.receipt?' · Receipt '+esc(r.receipt):''}</span>${r.by||r._by?`<div class="by">By ${esc(r.by||r._by)}</div>`:''}${cats?`<div class="m">${esc(cats)}</div>`:''}
+    <div class="chips">${r.draft?'<span class="chip n">Draft, not submitted</span>':''}${c.nok?`<span class="chip n">${c.nok} Not OK</span>`:''}${c.ok?`<span class="chip o">${c.ok} OK</span>`:''}<span class="chip">${c.done}/${c.tot} checked</span>${(r.photos||[]).length?`<span class="chip">${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div></button>`}
+function folderCard(kind,name,items){const last=Math.max(...items.map(r=>r.createdAt));const nok=items.filter(r=>counts(r).nok).length;
+  return `<button class="card folder" data-${kind}="${esc(name)}"><b>${esc(name)} ›</b><span class="m">${items.length} inspection${items.length>1?'s':''} · last ${esc(new Date(last).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))}</span>${nok?`<div class="chips"><span class="chip n">${nok} with Not OK items</span></div>`:''}</button>`}
+function groupBy(list,fn){const m=new Map();for(const r of list){const k=fn(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}
+  return [...m.entries()].sort((a,b)=>(a[0]===NOCO)-(b[0]===NOCO)||a[0].localeCompare(b[0]))}
 function fillList(){
   const el=$('#list');if(!el)return;
   const t=q.trim().toLowerCase();
-  const rs=[...Object.values(drafts),...Object.values(recs).filter(r=>!drafts[r.id])].filter(r=>!r.fresh).filter(r=>!t||[r.site,r.loc,r.ref,r.findings,r.client].join(' ').toLowerCase().includes(t)).sort((a,b)=>(b.draft?1:0)-(a.draft?1:0)||b.createdAt-a.createdAt);
-  if(!rs.length){el.innerHTML=`<p class="empty">${t?'No inspections match that search.':'No inspections yet. Tap New inspection when you reach site.'}</p>`;return}
-  el.innerHTML=rs.map(r=>{const c=counts(r);const cats=(r.sections||[]).map(s=>CAT[s.cat]?.n).filter(Boolean).join(', ');
-    return `<button class="card" data-id="${esc(r.id)}"><b>${esc(r.site||'Untitled site')}</b><span class="m">${esc(fmt(r.createdAt))}${r.ref?' · '+esc(r.ref):''}</span>${r.by||r._by?`<div class="by">By ${esc(r.by||r._by)}</div>`:''}${cats?`<div class="m">${esc(cats)}</div>`:''}
-    <div class="chips">${r.draft?'<span class="chip n">Draft, not submitted</span>':''}${c.nok?`<span class="chip n">${c.nok} Not OK</span>`:''}${c.ok?`<span class="chip o">${c.ok} OK</span>`:''}<span class="chip">${c.done}/${c.tot} checked</span>${(r.photos||[]).length?`<span class="chip">${r.photos.length} photo${r.photos.length>1?'s':''}</span>`:''}</div></button>`}).join('');
-  el.onclick=e=>{const b=e.target.closest('.card');if(!b)return;const id=b.dataset.id;if(drafts[id])openRec(drafts[id]);else if(recs[id])openRec(JSON.parse(JSON.stringify(recs[id])))};
+  const all=[...Object.values(drafts),...Object.values(recs).filter(r=>!drafts[r.id])].filter(r=>!r.fresh).sort((a,b)=>b.createdAt-a.createdAt);
+  let html='';
+  if(t){const rs=all.filter(r=>[r.site,r.loc,r.ref,r.findings,r.client,r.receipt].join(' ').toLowerCase().includes(t));
+    html=rs.length?rs.map(r=>recCard(r).replace('<b>',`<div class="m">${esc(coOf(r))} › ${esc(siteOf(r))}</div><b>`)).join(''):'<p class="empty">No inspections match that search.</p>'}
+  else{
+    const dr=all.filter(r=>r.draft),sub=all.filter(r=>!r.draft);
+    if(dr.length&&!nav.co)html+='<h2 style="margin-top:4px">Drafts on this device</h2>'+dr.map(r=>recCard(r).replace('<b>',`<div class="m">${esc(coOf(r))} › ${esc(siteOf(r))}</div><b>`)).join('')+'<h2>Submitted</h2>';
+    if(!nav.co){const g=groupBy(sub,coOf);html+=g.length?g.map(([k,v])=>folderCard('co',k,v)).join(''):'<p class="empty">No submitted inspections yet. Tap New inspection when you reach site.</p>'}
+    else if(!nav.site){const v=sub.filter(r=>coOf(r)===nav.co);
+      html+=`<div class="bar"><button class="link" data-up="0">‹ All companies</button></div><h2 style="margin-top:0">${esc(nav.co)}</h2>`+(v.length?groupBy(v,siteOf).map(([k,x])=>folderCard('site',k,x)).join(''):'<p class="empty">Nothing here any more.</p>')}
+    else{const v=sub.filter(r=>coOf(r)===nav.co&&siteOf(r)===nav.site);
+      html+=`<div class="bar"><button class="link" data-up="1">‹ ${esc(nav.co)}</button></div><h2 style="margin-top:0">${esc(nav.site)}</h2>`+(v.length?v.map((r,i)=>{const dd=new Date(r.createdAt).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'long',year:'numeric'});const prev=i?new Date(v[i-1].createdAt).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'';return (dd!==prev?`<div class="m" style="margin:14px 2px 6px;font-weight:700">${esc(dd)}</div>`:'')+recCard(r)}).join(''):'<p class="empty">Nothing here any more.</p>')}
+  }
+  el.innerHTML=html;
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.up!==undefined){if(b.dataset.up==='0')nav={co:null,site:null};else nav.site=null;fillList();return}
+    if(b.dataset.co!==undefined){nav={co:b.dataset.co,site:null};fillList();window.scrollTo(0,0);return}
+    if(b.dataset.site!==undefined){nav.site=b.dataset.site;fillList();window.scrollTo(0,0);return}
+    const id=b.dataset.id;if(!id)return;if(drafts[id])openRec(drafts[id]);else if(recs[id])openRec(JSON.parse(JSON.stringify(recs[id])))};
 }
 function newRec(){
   const now=Date.now();
-  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:'',loc:'',client:'',by:pref('by')||me.email.split('@')[0],ref:'',drawing:'',rev:'',grade:'',receipt:String(Math.max(0,...[...Object.values(recs),...Object.values(drafts)].map(x=>parseInt(x.receipt)||0))+1),status:'',consultant:'',incharge:'',contractor:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true,draft:true};
+  const r={id:rid(),v:1,createdAt:now,updatedAt:now,site:nav.site&&nav.site!==NOSITE?nav.site:'',loc:'',client:nav.co&&nav.co!==NOCO?nav.co:'',by:pref('by')||me.email.split('@')[0],ref:'',drawing:'',rev:'',grade:'',receipt:String(Math.max(0,...[...Object.values(recs),...Object.values(drafts)].map(x=>parseInt(x.receipt)||0))+1),status:'',consultant:'',incharge:'',contractor:'',sections:[{cat:'',items:{}}],findings:'',actions:'',photos:[],fresh:true,draft:true};
   openRec(r);
 }
 
@@ -223,7 +246,7 @@ function openRec(r){
   ${dlist('sites','site')}${dlist('locs','loc')}${dlist('clients','client')}${dlist('bys','by')}
   <label class="f">Location / address<input id="f-loc" list="locs" autocomplete="off" placeholder="Area, city or plot number"></label>
   <div class="gps"><span id="gpst"></span><button class="ghost" id="gpsb">Get GPS location</button></div>
-  <div class="two"><label class="f">Client<input id="f-client" list="clients" autocomplete="off"></label><label class="f">Inspected by<input id="f-by" list="bys" autocomplete="off"></label></div>
+  <div class="two"><label class="f">Client company<input id="f-client" list="clients" autocomplete="off"></label><label class="f">Inspected by<input id="f-by" list="bys" autocomplete="off"></label></div>
   <label class="f">Area of inspection<input id="f-ref" placeholder="e.g. 2nd floor slab, grid A–C / 1–4"></label>
   <div class="two"><label class="f">Drawing No<input id="f-drawing" autocomplete="off"></label><label class="f">Revision<input id="f-rev" autocomplete="off"></label></div>
   <div class="two"><label class="f">Concrete grade<input id="f-grade" list="grades" autocomplete="off" placeholder="e.g. M25"></label><label class="f">Receipt No<input id="f-receipt" inputmode="numeric" autocomplete="off"></label></div>
