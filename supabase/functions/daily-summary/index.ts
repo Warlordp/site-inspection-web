@@ -1,7 +1,7 @@
-// Emails a daily summary of submitted inspections: how many came in and how many
-// checklist items were Not OK, grouped by company and site.
-// Runs once a day from a Supabase cron job (see daily-summary.sql). Admins can also
-// trigger it from Menu › Team access › "Send today's summary now".
+// Emails a summary of submitted inspections for the last 14 days (every two weeks):
+// how many came in and how many checklist items were Not OK, grouped by company and site.
+// A Supabase cron job calls it every Friday (see daily-summary.sql) and it only sends on
+// alternate weeks. Admins can also send it from Menu › Team access › "Send summary now".
 // Secrets: RESEND_API_KEY, CRON_SECRET. Optional: REPORT_FROM.
 // Deploy with "Verify JWT" turned OFF: the function checks callers itself.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -62,8 +62,13 @@ Deno.serve(async (req) => {
     let body: Rec = {};
     try { body = await req.json(); } catch (_) { /* no body */ }
     const day = /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? '') ? body.date : todayIST();
-    const from = new Date(day + 'T00:00:00+05:30');
-    const to = new Date(from.getTime() + 864e5);
+    const days = Math.min(Math.max(Number(body.days) || 14, 1), 92);
+    const to = new Date(new Date(day + 'T00:00:00+05:30').getTime() + 864e5);
+    const from = new Date(to.getTime() - days * 864e5);
+    // The cron job runs weekly; skip alternate weeks so the email goes every two weeks.
+    if (isCron && body.everyOtherWeek && Math.floor(to.getTime() / (7 * 864e5)) % 2 === 1) {
+      return json({ ok: true, skipped: 'off week' });
+    }
 
     const { data: settings } = await admin.from('app_settings').select('key,value').in('key', ['summary_emails', 'company_email']);
     const get = (k: string) => (settings ?? []).find((s) => s.key === k)?.value ?? '';
@@ -94,20 +99,22 @@ Deno.serve(async (req) => {
       .sort((a, b) => b.nok - a.nok || a.co.localeCompare(b.co) || a.site.localeCompare(b.site));
     const totalNok = list.reduce((t, g) => t + g.nok, 0);
 
-    const dateLabel = from.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: IST });
-    const time = (r: Rec) => new Date(Number(r.createdAt)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
-    const subject = `Daily inspection summary, ${dateLabel}: ${recs.length} report${recs.length === 1 ? '' : 's'}, ${totalNok} Not OK`;
+    const dfmt = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST });
+    const dateLabel = days === 1 ? dfmt(from) : `${dfmt(from)} to ${dfmt(new Date(to.getTime() - 1))}`;
+    const time = (r: Rec) => new Date(Number(r.createdAt)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST });
+    const title = days === 14 ? 'Fortnightly inspection summary' : 'Inspection summary';
+    const subject = `${title}, ${dateLabel}: ${recs.length} report${recs.length === 1 ? '' : 's'}, ${totalNok} Not OK`;
 
     const th = 'style="text-align:left;padding:6px 8px;border-bottom:2px solid #c4570f;font-size:13px"';
     const td = 'style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:13px;vertical-align:top"';
     const tdBad = 'style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:13px;vertical-align:top;color:#c62828;font-weight:bold"';
     let html = `<div style="font-family:Arial,sans-serif;color:#222;max-width:720px">
-      <h2 style="margin:0 0 4px">Daily inspection summary</h2><p style="margin:0 0 14px;color:#555">${esc(dateLabel)}</p>
+      <h2 style="margin:0 0 4px">${title}</h2><p style="margin:0 0 14px;color:#555">${esc(dateLabel)}</p>
       <table style="border-collapse:collapse;margin-bottom:16px"><tr>
         <td style="padding:8px 16px;background:#f3f3f3;text-align:center"><b style="font-size:22px">${recs.length}</b><br>reports</td>
         <td style="padding:8px 16px;background:${totalNok ? '#fde8e6' : '#f3f3f3'};text-align:center"><b style="font-size:22px;color:${totalNok ? '#c62828' : '#222'}">${totalNok}</b><br>Not OK items</td>
         <td style="padding:8px 16px;background:#f3f3f3;text-align:center"><b style="font-size:22px">${list.length}</b><br>sites</td></tr></table>`;
-    if (!recs.length) html += '<p>No inspection reports were submitted today.</p>';
+    if (!recs.length) html += '<p>No inspection reports were submitted in this period.</p>';
     else {
       html += `<h3 style="margin:8px 0">Per site</h3><table style="border-collapse:collapse;width:100%"><tr><th ${th}>Company</th><th ${th}>Site</th><th ${th}>Reports</th><th ${th}>Not OK items</th></tr>`
         + list.map((g) => `<tr><td ${td}>${esc(g.co)}</td><td ${td}>${esc(g.site)}</td><td ${td}>${g.items.length}</td><td ${g.nok ? tdBad : td}>${g.nok}</td></tr>`).join('')
@@ -119,7 +126,7 @@ Deno.serve(async (req) => {
     }
     html += '<p style="color:#888;font-size:12px;margin-top:20px">Sent automatically by the Site Inspection app.</p></div>';
 
-    const text = [`Daily inspection summary, ${dateLabel}`, `${recs.length} reports, ${totalNok} Not OK items, ${list.length} sites`, '',
+    const text = [`${title}, ${dateLabel}`, `${recs.length} reports, ${totalNok} Not OK items, ${list.length} sites`, '',
       ...list.map((g) => `${g.co} › ${g.site}: ${g.items.length} report(s), ${g.nok} Not OK`)].join('\n');
 
     const res = await fetch('https://api.resend.com/emails', {
