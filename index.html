@@ -616,21 +616,21 @@ async function renderTeam(){
   <div id="ppl"></div><div class="row"><input id="ne" type="email" placeholder="name@example.com" autocomplete="off"><button id="adde" style="flex:0 0 auto">Add person</button></div>
   <h2>Company email</h2>
   <label class="f" style="margin-top:0">Every submitted report is emailed here automatically (and copied on the email links)<input id="co" type="text" autocomplete="off" placeholder="reports@yourcompany.com"></label>
-  <h2>Daily summary email</h2>
-  <label class="f" style="margin-top:0">Every evening a summary of that day's reports, with Not OK items per site, is emailed to these addresses (separate with commas). If empty, it goes to the company email.<input id="se" type="text" autocomplete="off" placeholder="boss@yourcompany.com, office@yourcompany.com"></label>
-  <div class="row"><button class="ghost" id="sendsum">Send today's summary now</button></div>`;
+  <h2>Summary email (every two weeks)</h2>
+  <label class="f" style="margin-top:0">Every other Friday evening a summary of the last 14 days of reports, with Not OK items per site, is emailed to these addresses (separate with commas). If empty, it goes to the company email.<input id="se" type="text" autocomplete="off" placeholder="boss@yourcompany.com, office@yourcompany.com"></label>
+  <div class="row"><button class="ghost" id="sendsum">Send summary now (last 14 days)</button></div>`;
   $('#back').onclick=renderList;
   $('#co').value=settings.company||'';
   $('#co').onchange=async()=>{const v=$('#co').value.trim();const {error}=await sb.from('app_settings').upsert({key:'company_email',value:v});if(error)toast('Not saved: '+emsg(error));else{settings.company=v;toast('Company email saved')}};
   $('#se').value=settings.summary||'';
   $('#se').onchange=async()=>{const v=$('#se').value.trim();const {error}=await sb.from('app_settings').upsert({key:'summary_emails',value:v});if(error)toast('Not saved: '+emsg(error));else{settings.summary=v;toast('Summary emails saved')}};
   $('#sendsum').onclick=async()=>{const b=$('#sendsum');b.disabled=true;b.textContent='Sending…';
-    try{const {data,error}=await sb.functions.invoke('daily-summary',{body:{}});
+    try{const {data,error}=await sb.functions.invoke('daily-summary',{body:{days:14}});
       if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
       if(!data||data.ok!==true)throw new Error((data&&data.error)||'No reply from the email service');
       toast('Summary sent to '+data.to.join(', ')+' ('+data.reports+' reports, '+data.notOk+' Not OK)')}
     catch(e){toast('Summary not sent: '+emsg(e))}
-    b.disabled=false;b.textContent="Send today's summary now"};
+    b.disabled=false;b.textContent="Send summary now (last 14 days)"};
   const load=async()=>{
     const [d,e]=await Promise.all([sb.from('allowed_domains').select('domain').order('domain'),sb.from('allowed_emails').select('email,is_admin').order('email')]);
     $('#doms').innerHTML=(d.data||[]).map(x=>`<div class="tm"><span>@${esc(x.domain)}</span><button class="danger" data-d="${esc(x.domain)}">Remove</button></div>`).join('')||'<p class="note">No domains yet.</p>';
