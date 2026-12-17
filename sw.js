@@ -1,5 +1,5 @@
 // Network-first service worker: makes the site installable and opens the app shell offline.
-const CACHE = 'si-v6';
+const CACHE = 'si-v7';
 const SHELL = ['./', 'index.html', 'config.js', 'supa.js', 'jspdf.umd.min.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
