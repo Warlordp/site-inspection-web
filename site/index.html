@@ -478,9 +478,6 @@ function commentLines(r){
   const nok=[];for(const s of r.sections){const cat=CAT[s.cat];if(!cat)continue;for(const [k,n] of cat.i){const it=s.items[k]||{};if(it.s==='nok')nok.push(`- ${n}${it.n?': '+it.n:''}`)}}
   if(nok.length){if(L.length)L.push('');L.push('Non-conformities:',...nok)}
   if(r.actions){if(L.length)L.push('');L.push('Action required:',...r.actions.split('\n'))}
-  const c=counts(r);
-  if(c.tot>c.na){if(L.length)L.push('');L.push(`Checklist: ${c.ok} OK, ${c.nok} Not OK${c.tot-c.done?`, ${c.tot-c.done} not checked`:''}${c.tot>c.na?' (details in Annexure A)':''}.`)}
-  const ph=r.photos.filter(p=>!p.busy).length;if(ph)L.push(`Site photographs: ${ph} (Annexure B).`);
   return L;
 }
 async function makePdf(r){
